@@ -268,11 +268,7 @@ function TeamCard({ team }) {
               <img src={teamLeagueTrophy} className="w-4 h-4 object-contain" /> {teamLeagueWins.length}
             </span>
           )}
-          {championshipWins.length > 0 && (
-            <span className="flex items-center gap-1 text-xs text-gold font-semibold">
-              <img src={championshipImg} className="w-4 h-4 object-contain" /> {championshipWins.length}
-            </span>
-          )}
+          {/* Championship badge hidden */}
         </div>
         <button
           onClick={handleDownload}
@@ -328,41 +324,7 @@ function TeamCard({ team }) {
                 </div>
               </div>
 
-              {/* Championship */}
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <img src={championshipImg} className="w-5 h-5 object-contain" />
-                  <p className="text-xs font-bold text-white">Team of Champions</p>
-                  <span className="text-xs text-gold font-bold ml-1">{championshipWins.length}</span>
-                </div>
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {championshipWins.length === 0
-                    ? <span className="text-xs text-slate-600">None yet</span>
-                    : championshipWins.map(t => (
-                      <div key={t.id} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-gold/30 bg-gold/10">
-                        <span className="text-xs font-bold text-gold">Season {t.season_number}{t.year ? ` · ${t.year}` : ""}</span>
-                        <button onClick={() => delMut.mutate(t.id)} className="text-slate-500 hover:text-rose-400 transition-colors">
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))
-                  }
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number" placeholder="Season #" value={chSeason}
-                    onChange={e => setChSeason(e.target.value)}
-                    className="bg-pitch-800 border border-surface-border rounded-lg px-3 py-1.5 text-xs text-white w-24 focus:outline-none focus:border-gold/40"
-                  />
-                  <button
-                    onClick={() => { addMut.mutate({ tournament: "championship", seasonNumber: Number(chSeason) }); setChSeason("") }}
-                    disabled={!chSeason || addMut.isPending}
-                    className="flex items-center gap-1 bg-gold/10 text-gold border border-gold/30 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-gold/20 disabled:opacity-50"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Title
-                  </button>
-                </div>
-              </div>
+              {/* Championship section hidden */}
             </>
           )}
         </div>

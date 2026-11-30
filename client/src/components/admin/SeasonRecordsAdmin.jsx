@@ -178,48 +178,7 @@ function SeasonForm({ initial = EMPTY, onSave, onCancel, saving }) {
           </div>
         </div>
 
-        {/* Team Championship — team name + squad players */}
-        <div className="bg-pitch-800 border border-surface-border rounded-xl p-4 mb-4">
-          <p className="text-xs text-slate-400 font-semibold mb-3">🏆 Team Championship Winner</p>
-          <Field label="Winning Team Name" value={form.championshipTeam} onChange={set("championshipTeam")} placeholder="ADRENALINE" />
-          <div className="mt-3">
-            <p className="text-xs text-slate-500 font-medium mb-2">Squad Players</p>
-            <div className="space-y-2">
-              {(form.championshipPlayers || [""]).map((player, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 w-5 flex-shrink-0">{idx + 1}.</span>
-                  <input
-                    type="text"
-                    value={player}
-                    onChange={e => {
-                      const updated = [...(form.championshipPlayers || [""])]
-                      updated[idx] = e.target.value
-                      set("championshipPlayers")(updated)
-                    }}
-                    placeholder={`Player ${idx + 1} name`}
-                    className="flex-1 bg-pitch-900 border border-surface-border rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors"
-                  />
-                  {(form.championshipPlayers || [""]).length > 1 && (
-                    <button
-                      onClick={() => {
-                        const updated = [...(form.championshipPlayers || [""])]
-                        updated.splice(idx, 1)
-                        set("championshipPlayers")(updated)
-                      }}
-                      className="text-slate-600 hover:text-rose-400 transition-colors px-1 flex-shrink-0"
-                    >✕</button>
-                  )}
-                </div>
-              ))}
-              <button
-                onClick={() => set("championshipPlayers")([...(form.championshipPlayers || [""]), ""])}
-                className="text-xs text-accent hover:text-accent/80 transition-colors mt-1"
-              >
-                + Add player
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Championship section hidden */}
 
         {/* Weekly — always exactly 4 slots */}
         <div className="bg-pitch-800 border border-surface-border rounded-xl p-4">
@@ -325,7 +284,6 @@ function SeasonCard({ record, onEdit, onDelete }) {
               ["Ballon d\'Or",  record.ballondor_winner,     "Winner"],
               ["Auction Tour", record.team_league_winner,   "Winner"],
               [  "Solo Tour",           record.ucl_winner,           "Winner"],
-              ["Championship",  record.championship_winner,  "Team Champions"],
             ].filter(([, val]) => val).map(([label, val, sub]) => (
               <div key={label} className="bg-pitch-800 rounded-xl p-3 border border-surface-border">
                 <p className="text-xs text-slate-500 mb-1">{label}</p>
@@ -348,18 +306,7 @@ function SeasonCard({ record, onEdit, onDelete }) {
             </div>
           )}
 
-          {record.championship_winner && Array.isArray(record.championship_players) && record.championship_players.filter(Boolean).length > 0 && (
-            <div className="bg-pitch-800 rounded-xl p-3 border border-surface-border">
-              <p className="text-xs text-slate-500 mb-2">🏆 Team Championship Squad — {record.championship_winner}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {record.championship_players.filter(Boolean).map((p, i) => (
-                  <span key={i} className="text-xs bg-pitch-900 border border-surface-border rounded-full px-2.5 py-1 text-slate-300">
-                    {p}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Championship squad hidden */}
 
           {weeklyWinners.length > 0 && (
             <div className="bg-pitch-800 rounded-xl p-3 border border-surface-border">

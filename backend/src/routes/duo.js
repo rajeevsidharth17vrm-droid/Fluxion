@@ -82,8 +82,10 @@ const router = Router()
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy10_count INT DEFAULT 0`)
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy11_count INT DEFAULT 0`)
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy12_count INT DEFAULT 0`)
+    await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy13_count INT DEFAULT 0`)
+    await query(`DROP VIEW IF EXISTS players_full`)
     await query(`
-      CREATE OR REPLACE VIEW players_full AS
+      CREATE VIEW players_full AS
       SELECT
         p.id, p.name, p.alias, p.grade,
         p.auction_price AS "auctionPrice",
@@ -102,11 +104,12 @@ const router = Router()
         p.trophy10_count AS "trophy10Count",
         p.trophy11_count AS "trophy11Count",
         p.trophy12_count AS "trophy12Count",
+        p.trophy13_count AS "trophy13Count",
         p.is_captain     AS "isCaptain",
         p.grade_floor    AS "gradeFloor",
         p.grade_ceiling  AS "gradeCeiling",
         t.name           AS team,
-        p.team_id        AS "teamId",
+        t.id             AS "teamId",
         t.logo_url       AS "teamLogo",
         p.avatar_id      AS "avatarId",
         p.avatar_url     AS "avatarUrl",
@@ -114,7 +117,7 @@ const router = Router()
       FROM players p
       LEFT JOIN teams t ON p.team_id = t.id
     `)
-  } catch (e) { console.error("[duo] trophy10/11 migration:", e.message) }
+  } catch (e) { console.error("[duo] players_full view migration:", e.message) }
   // Player setup columns for group stage (which player plays Set 1 vs Set 2)
   try {
     await query(`ALTER TABLE duo_fixtures ADD COLUMN IF NOT EXISTS set1_home_player_id INT REFERENCES players(id)`)

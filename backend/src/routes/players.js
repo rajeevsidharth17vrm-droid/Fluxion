@@ -39,10 +39,10 @@ router.get("/", async (req, res, next) => {
         pf.id, pf.name, pf.alias, pf.grade, pf."auctionPrice", pf."marketValue", pf."bdrPoints",
         pf.form, pf."trophy1Count", pf."trophy2Count", pf."trophy3Count", pf."trophy4Count",
         pf."trophy5Count", pf."trophy6Count", pf."trophy7Count", pf."trophy8Count",
-        pf."trophy9Count", pf."trophy10Count", pf."trophy11Count", pf."trophy13Count",
+        pf."trophy9Count", pf."trophy10Count", pf."trophy11Count", pf."trophy12Count", pf."trophy13Count",
         pf."isCaptain", pf."gradeFloor", pf."gradeCeiling",
         pf.team, pf."teamId", pf."teamLogo",
-        pf."avatarId", pf."avatarUrl", pf."imageUrl",
+        pf."avatarId", pf."avatarUrl", pf."avatarBgUrl",
         p.next_team_id AS "nextTeamId",
         nt.name AS "nextTeamName",
         p.base_value AS "baseValue"

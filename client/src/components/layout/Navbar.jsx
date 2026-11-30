@@ -15,7 +15,7 @@ const MENU_ITEMS = [
   { value: "players",   label: "Total Players",         icon: Users },
   { value: "teams",     label: "Teams",                 icon: Shield },
   { value: "bdr",       label: "BDR Rankings",          icon: Award },
-  { value: "championship", label: "Championship",       icon: Trophy,  link: "/championship" },
+
   { value: "winrate",   label: "Win Rate",              icon: TrendingUp, link: "/win-rate-ranking" },
   { value: "trending",  label: "Trending Players",      icon: Flame,   link: "/trending" },
   { value: "powerrank", label: "Weekly Player",         icon: Zap,     link: "/power-rankings" },

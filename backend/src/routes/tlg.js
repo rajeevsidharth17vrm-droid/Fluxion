@@ -40,8 +40,8 @@ async function awardBdrToTeam(teamId, bdr, label, season) {
   }
 }
 
-async function awardChampPtsToTeam(teamId, pts) {
-  if (!pts || !teamId) return
+async function awardChampPtsToTeam(_teamId, _pts) {
+  return // Championship disabled
   await addTeamChampionshipPts(teamId, pts)
 }
 

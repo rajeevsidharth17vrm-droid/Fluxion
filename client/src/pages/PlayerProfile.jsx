@@ -132,7 +132,7 @@ function TrophyCase({ player }) {
     { image: teamLeagueGBTrophy,  label: "League Golden Boot",      count: player.trophy6Count  ?? 0 },
     { image: uclGBTrophy,         label: "UCL Golden Boot",         count: player.trophy7Count  ?? 0 },
     { image: duoBootTrophy,        label: "Duo Golden Boot",         count: player.trophy11Count ?? 0 },
-    { image: championshipTrophy,   label: "Championship",            count: player.trophy12Count ?? 0 },
+    // Championship trophy hidden
     { image: weekBestTrophy,       label: "Week Best Player",         count: player.trophy13Count ?? 0 },
   ]
   const total = trophies.reduce((a, t) => a + t.count, 0)

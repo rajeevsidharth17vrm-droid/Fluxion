@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Target, Trophy, Crown } from "lucide-react"
 import { cn } from "../../lib/utils"
-import { useTopScorers, useTeamLeaguePlayoffs, useFixtures } from "../../lib/queries"
+import { useTopScorers, useTeamLeaguePlayoffs, useFixtures, useSeasonMatchRecords, useSettings } from "../../lib/queries"
 import { useState, lazy, Suspense } from "react"
 import { TeamAvatar, TeamLogoIcon } from "../common/TeamLogo"
 import PlayerAvatarIcon from "../common/PlayerAvatarIcon"
@@ -111,6 +111,29 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
   const { data: fixtures = [] } = useFixtures()
   const [activeFixtureRound, setActiveFixtureRound] = useState(1)
 
+  // MVP — derive current season from settings or fixtures
+  const { data: settings = {} } = useSettings()
+  const currentSeason = parseInt(settings.current_season) || fixtures[0]?.season || null
+  const { data: seasonRecords = [] } = useSeasonMatchRecords(currentSeason)
+
+  // Aggregate: wins, draws, losses, goals per player from league fixtures only
+  const mvpRankings = (() => {
+    const map = {}
+    for (const rec of seasonRecords) {
+      if (!rec.playerId) continue
+      if (!map[rec.playerId]) map[rec.playerId] = { id: rec.playerId, name: rec.playerName, team: rec.playerTeam, wins: 0, draws: 0, losses: 0, goals: 0, played: 0 }
+      const e = map[rec.playerId]
+      e.played++
+      e.goals += rec.playerScore ?? 0
+      if (rec.result === "win")  e.wins++
+      else if (rec.result === "draw") e.draws++
+      else e.losses++
+    }
+    return Object.values(map)
+      .sort((a, b) => b.wins - a.wins || b.goals - a.goals || a.losses - b.losses)
+      .slice(0, 15)
+  })()
+
   // Same progressive-unlock rule as UCL fixtures — a round only becomes
   // browsable once every fixture in every round before it is closed.
   const roundsByNumber = fixtures.reduce((acc, f) => {
@@ -140,7 +163,7 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
           <div>
             <p className="section-label mb-0.5">Auction Tour</p>
             <h2 className="text-base font-semibold text-white">
-              {view === "table" ? "Season standings" : view === "fixtures" ? "Fixtures" : view === "playoffs" ? "Playoffs" : view === "teamknockout" ? "Team Knockout" : "Golden Boot"}
+              {view === "table" ? "Season standings" : view === "fixtures" ? "Fixtures" : view === "playoffs" ? "Playoffs" : view === "teamknockout" ? "Team Knockout" : view === "mvp" ? "MVP Rankings" : "Golden Boot"}
             </h2>
           </div>
         </div>
@@ -153,6 +176,7 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
           <option value="fixtures">Fixtures</option>
           <option value="playoffs">Playoffs</option>
           <option value="scorers">Golden Boot</option>
+          <option value="mvp">MVP</option>
         </select>
       </div>
 
@@ -439,6 +463,72 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
           </div>
         )
       )}
+      {/* MVP Rankings */}
+      {view === "mvp" && (
+        mvpRankings.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Crown className="w-6 h-6 text-slate-600 mx-auto mb-2" />
+            <p className="text-sm text-slate-500">No match records yet</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-surface-border">
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-slate-500 tracking-wide w-10">#</th>
+                  <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide">Player</th>
+                  <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide hidden sm:table-cell">Team</th>
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-emerald-400 tracking-wide">W</th>
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-slate-500 tracking-wide">D</th>
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-rose-400 tracking-wide">L</th>
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-amber-400 tracking-wide">Goals</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mvpRankings.map((p, idx) => {
+                  const isFirst = idx === 0
+                  const playerObj = players?.find(pl => pl.id === p.id)
+                  return (
+                    <tr
+                      key={p.id}
+                      onClick={() => playerObj && onPlayerClick?.(playerObj)}
+                      className={cn(
+                        "border-b border-surface-border/50 transition-colors",
+                        playerObj ? "cursor-pointer table-row-hover" : "",
+                        isFirst && "bg-amber-400/5"
+                      )}
+                    >
+                      <td className="py-3 px-3 text-center">
+                        {isFirst
+                          ? <span className="rank-gold text-sm">1</span>
+                          : <span className="text-slate-500 text-sm">{idx + 1}</span>
+                        }
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={cn("inline-flex items-center gap-2 font-medium", isFirst ? "text-white" : "text-slate-300")}>
+                          <PlayerAvatarIcon player={playerObj || p} />
+                          {p.name}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-400 text-xs hidden sm:table-cell">
+                        <span className="inline-flex items-center gap-1.5">
+                          <TeamLogoIcon logoUrl={playerObj?.teamLogo} name={p.team} />
+                          {p.team ?? "—"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-emerald-400">{p.wins}</td>
+                      <td className="py-3 px-3 text-center font-mono text-sm text-slate-400">{p.draws}</td>
+                      <td className="py-3 px-3 text-center font-mono text-sm text-rose-400">{p.losses}</td>
+                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-amber-400">{p.goals}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
       {view === "teamknockout" && (
         <div className="px-5 py-4">
           <Suspense fallback={<div className="text-slate-500 text-sm py-4 text-center">Loading…</div>}>

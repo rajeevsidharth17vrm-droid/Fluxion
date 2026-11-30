@@ -14,7 +14,7 @@ const HallOfFame          = lazy(() => import("./pages/HallOfFame"))
 const WinRateRanking      = lazy(() => import("./pages/WinRateRanking"))
 const TrophyCabinet       = lazy(() => import("./pages/TrophyCabinet"))
 const PlayerTrophyCabinet = lazy(() => import("./pages/PlayerTrophyCabinet"))
-const ChampionshipPage    = lazy(() => import("./pages/ChampionshipPage"))
+// ChampionshipPage hidden
 const TrendingProfiles    = lazy(() => import("./pages/TrendingProfiles"))
 const WeeklyPowerRankings = lazy(() => import("./pages/WeeklyPowerRankings"))
 const WeeklyDraw          = lazy(() => import("./pages/WeeklyDraw"))
@@ -62,7 +62,7 @@ export default function App() {
           <Route path="/trending"                 element={<TrendingProfiles />} />
           <Route path="/power-rankings"          element={<WeeklyPowerRankings />} />
           <Route path="/trophy-cabinet"          element={<TrophyCabinet />} />
-          <Route path="/championship"            element={<ChampionshipPage />} />
+          {/* Championship route hidden */}
           <Route path="/trophy-cabinet/:id"      element={<PlayerTrophyCabinet />} />
           <Route path="/weekly/bracket/:id"      element={<WeeklyBracket />} />
           <Route path="/ucl-knockout/bracket/:id" element={<UclKOBracket />} />

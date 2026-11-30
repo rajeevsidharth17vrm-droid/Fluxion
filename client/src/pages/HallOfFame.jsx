@@ -86,12 +86,7 @@ function SeasonDetail({ record }) {
             sub={squadPlayers.length > 0 ? `Squad: ${squadPlayers.join(", ")}` : null}
           />
           <TrophyRow image={uclImg}           label=  "Solo Tour"            winner={record.ucl_winner} />
-          <TrophyRow
-            image={championshipImg}
-            label="Team Championship"
-            winner={record.championship_winner}
-            sub={champPlayers.length > 0 ? `Squad: ${champPlayers.join(", ")}` : null}
-          />
+          {/* Championship row hidden */}
           <TrophyRow image={duoImg}           label="Duo Tournament" winner={record.duo_winner} />
           {/* Weekly — per week */}
           {weeklyWinners.length > 0 && (

@@ -107,28 +107,7 @@ export default function TeamDashboard() {
 
         <TeamHeader team={myTeam} myPlayers={myPlayers} teamColor={teamColor} />
 
-        {/* Championship standing banner */}
-        {myChampionshipRank > 0 && (
-          <div
-            className="flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer hover:border-amber-400/40 transition-colors"
-            style={{ background: "rgba(251,191,36,0.05)", borderColor: "rgba(251,191,36,0.2)" }}
-            onClick={() => navigate("/championship")}
-          >
-            <div className="w-8 h-8 rounded-lg bg-amber-400/15 flex items-center justify-center flex-shrink-0">
-              <Trophy className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="flex-1">
-              <p className="text-xs text-amber-400 font-semibold">Team of Champions Standing</p>
-              <p className="text-sm text-white font-bold">
-                #{myChampionshipRank} of {championship.length} teams
-              </p>
-            </div>
-            <div className="text-right flex-shrink-0">
-              <p className="text-xl font-extrabold font-mono text-amber-400">{myChampionshipBdr}</p>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wide">Team BDR</p>
-            </div>
-          </div>
-        )}
+        {/* Championship standing banner hidden */}
 
         {/* Tabs */}
         <div

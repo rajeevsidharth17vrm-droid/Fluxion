@@ -755,22 +755,8 @@ export default function CommonDashboard() {
           avatarImage={resolveAvatar(displayBallonDorWinner).thumb}
           bgImage={resolveAvatar(displayBallonDorWinner).bg}
         />
-      ) : showChampionshipCelebration ? (
-        <ChampionshipCelebration
-          teamName={testChampActive
-            ? (testChampTeam?.name ?? "ADRENALINE")
-            : (championshipTeam?.name ?? "Champions")}
-          teamLogo={testChampActive ? testChampTeam?.logoUrl : championshipTeam?.logoUrl}
-          players={testChampActive
-            ? (players.filter(p => p.teamId === testChampTeam?.id).length > 0
-                ? players.filter(p => p.teamId === testChampTeam?.id)
-                : ["Sidhu","Sri","Abdul","Pappali","Gokul Sanjay","Aakash","Karthi","Vicky","Nithish JB5","Jefery","Gowri Shankar"].map(name => ({ name })))
-            : championshipTeamPlayers}
-          onDismiss={() => {
-            setShowChampionshipCelebration(false)
-            if (celebQueue && celebIndex < celebQueue.length) dismissCelebration()
-          }}
-        />
+      ) : false /* Championship celebration hidden */ ? (
+        <></>
       ) : null}
       {/* Live auction banner — only shows when an auction is actually active */}
       {auctionData?.session?.status === "active" && auctionData?.session?.hasEntered && (
@@ -898,9 +884,7 @@ export default function CommonDashboard() {
                 <StatCard label="Teams"         value={teams.length}                                   sub="in the league"   icon={Users}      accent="bg-violet-400/15 text-violet-400"
                   image={teamsImg} avatarStyle
                   onClick={() => navigate("/team-trophies")} />
-                <StatCard label="Team of Champions"  value={championship[0]?.totalBdr ?? "—"}               sub={championship[0]?.name} icon={Trophy} accent="bg-amber-400/15 text-amber-400"
-                  image={championshipTrophy} trophyStyle
-                  onClick={() => navigate("/championship")} />
+                {/* Championship stat card hidden */}
               </div>
 
               {/* Panel */}
