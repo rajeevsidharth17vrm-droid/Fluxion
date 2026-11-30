@@ -821,12 +821,17 @@ router.post("/fixtures/:id/score", authenticate, adminOnly, async (req, res, nex
   } catch (err) { next(err) }
 })
 
-// ── POST /api/duo/knockout/generate — admin: advance top 2 from each group ───
+// ── POST /api/duo/knockout/generate — admin: advance qualifiers to knockout ───
+// Accepts optional selectedPairIds for manual qualification; falls back to
+// auto top-2 from each group when not provided.
 router.post("/knockout/generate", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { seasonNumber } = z.object({ seasonNumber: z.number().int().positive() }).parse(req.body)
+    const { seasonNumber, selectedPairIds } = z.object({
+      seasonNumber:    z.number().int().positive(),
+      selectedPairIds: z.array(z.number().int().positive()).optional(),
+    }).parse(req.body)
 
-    // Get top 2 from each group
+    // Full standings (always fetched — needed for group history recording)
     const standings = await query(`
       SELECT
         dgm.duo_pair_id AS "duoPairId", dgm.points, dgm.gf - dgm.ga AS gd, dgm.gf,
@@ -837,7 +842,25 @@ router.post("/knockout/generate", authenticate, adminOnly, async (req, res, next
       WHERE g.season_number = $1
     `, [seasonNumber])
 
-    const qualifiers = standings.rows.filter(r => r.rnk <= 2)
+    let qualifiers
+    if (selectedPairIds && selectedPairIds.length >= 2) {
+      // Manual: use the admin-selected pairs, preserving their standings rank info
+      qualifiers = standings.rows.filter(r => selectedPairIds.includes(Number(r.duoPairId)))
+      // Within each group, re-rank by standings so winners/runners-up are correct
+      const byGroup = {}
+      for (const q of qualifiers) {
+        if (!byGroup[q.groupId]) byGroup[q.groupId] = []
+        byGroup[q.groupId].push(q)
+      }
+      // Sort each group's qualifiers by their existing rnk and re-assign 1/2
+      qualifiers = Object.values(byGroup).flatMap(gqs => {
+        const sorted = [...gqs].sort((a, b) => Number(a.rnk) - Number(b.rnk))
+        return sorted.map((q, i) => ({ ...q, rnk: i + 1 }))
+      })
+    } else {
+      // Auto: top 2 from each group
+      qualifiers = standings.rows.filter(r => r.rnk <= 2)
+    }
 
     if (qualifiers.length < 4) return res.status(400).json({ error: "Not enough qualifiers" })
 

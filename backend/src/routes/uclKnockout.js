@@ -49,11 +49,8 @@ router.get("/public/current", async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
-// Helper: get top 4 from each active UCL group by standings
-async function getGroupStandings() {
-  const seasonRes = await query("SELECT value FROM app_settings WHERE key = 'current_season'")
-  const season = parseInt(seasonRes.rows[0]?.value || "1")
-
+// Helper: get ALL players from each active UCL group by standings (no cap)
+async function getAllGroupStandings(season) {
   const result = await query(`
     SELECT
       p.id, p.name, p.ucl_group_id AS "groupId",
@@ -76,15 +73,22 @@ async function getGroupStandings() {
     ORDER BY g.name ASC, points DESC, gd DESC, gf DESC
   `, [season])
 
-  // Group by groupId, take top 4
+  // Group by groupId — all players, no cap
   const byGroup = {}
   for (const row of result.rows) {
     if (!byGroup[row.groupId]) byGroup[row.groupId] = []
-    if (byGroup[row.groupId].length < 4) {
-      byGroup[row.groupId].push(row)
-    }
+    byGroup[row.groupId].push(row)
   }
-  return Object.values(byGroup) // array of groups, each with up to 4 players
+  return Object.values(byGroup) // array of groups, each with all players ranked
+}
+
+// Helper: get top 4 from each active UCL group by standings
+async function getGroupStandings() {
+  const seasonRes = await query("SELECT value FROM app_settings WHERE key = 'current_season'")
+  const season = parseInt(seasonRes.rows[0]?.value || "1")
+  const allGroups = await getAllGroupStandings(season)
+  // Cap each group to top 4
+  return allGroups.map(g => g.slice(0, 4))
 }
 
 // Helper: shuffle array
@@ -161,6 +165,32 @@ function generateSeededMatches(groups) {
 }
 
 
+// GET /api/ucl-knockout/group-standings-all — all players in all active UCL groups
+// Used by admin to manually select qualifiers before generating the knockout.
+router.get("/group-standings-all", authenticate, adminOnly, async (req, res, next) => {
+  try {
+    const seasonRes = await query("SELECT value FROM app_settings WHERE key = 'current_season'")
+    const season = parseInt(seasonRes.rows[0]?.value || "1")
+    const groups = await getAllGroupStandings(season)
+    // Return flat list of groups, each with ranked players
+    const formatted = groups.map(players => ({
+      groupId:   players[0].groupId,
+      groupName: players[0].groupName,
+      players:   players.map((p, i) => ({
+        id:       p.id,
+        name:     p.name,
+        points:   Number(p.points),
+        gd:       Number(p.gd),
+        gf:       Number(p.gf),
+        rank:     i + 1,
+        groupId:  p.groupId,
+        groupName: p.groupName,
+      })),
+    }))
+    res.json(formatted)
+  } catch (err) { next(err) }
+})
+
 // GET /api/ucl-knockout — list all tournaments
 router.get("/", authenticate, adminOnly, async (req, res, next) => {
   try {
@@ -208,12 +238,30 @@ router.get("/:id", async (req, res, next) => {
 })
 
 // POST /api/ucl-knockout — create tournament from UCL group standings
+// Accepts optional selectedPlayerIds for manual qualification; falls back to
+// auto top-4 from each group when not provided.
 router.post("/", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { name } = z.object({ name: z.string().min(1) }).parse(req.body)
+    const { name, selectedPlayerIds } = z.object({
+      name:              z.string().min(1),
+      selectedPlayerIds: z.array(z.number().int().positive()).optional(),
+    }).parse(req.body)
 
-    const groups = await getGroupStandings()
-    if (groups.length < 2) return res.status(400).json({ error: "Not enough UCL groups with players" })
+    const seasonRes = await query("SELECT value FROM app_settings WHERE key = 'current_season'")
+    const season = parseInt(seasonRes.rows[0]?.value || "1")
+    const allGroups = await getAllGroupStandings(season)
+    if (allGroups.length < 2) return res.status(400).json({ error: "Not enough UCL groups with players" })
+
+    let groups
+    if (selectedPlayerIds && selectedPlayerIds.length >= 2) {
+      // Manual: filter each group to only the selected players
+      groups = allGroups
+        .map(g => g.filter(p => selectedPlayerIds.includes(Number(p.id))))
+        .filter(g => g.length > 0)
+    } else {
+      // Auto: top 4 from each group
+      groups = allGroups.map(g => g.slice(0, 4))
+    }
 
     // Flatten all players across groups
     const allPlayers = groups.flat()

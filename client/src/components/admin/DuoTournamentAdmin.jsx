@@ -1255,8 +1255,10 @@ export default function DuoTournamentAdmin() {
   const navigate = useNavigate()
   const { data: settings = {} } = useSettings()
   const currentSeason = settings.current_season ? parseInt(settings.current_season) : null
-  const [season, setSeason] = useState(null)
-  const [activeTab, setActiveTab] = useState("pairs")
+  const [season, setSeason]                   = useState(null)
+  const [activeTab, setActiveTab]             = useState("pairs")
+  const [showKnockoutSelect, setShowKnockoutSelect] = useState(false)
+  const [selectedPairIds, setSelectedPairIds] = useState(new Set())
 
   useEffect(() => {
     if (currentSeason && season === null) setSeason(currentSeason)
@@ -1290,8 +1292,17 @@ export default function DuoTournamentAdmin() {
   })
 
   const knockoutMut = useMutation({
-    mutationFn: (sn) => api.post("/duo/knockout/generate", { seasonNumber: sn }).then(r => r.data),
-    onSuccess:  invalidate,
+    mutationFn: ({ seasonNumber, selectedPairIds: ids }) =>
+      api.post("/duo/knockout/generate", {
+        seasonNumber,
+        selectedPairIds: ids ? [...ids] : undefined,
+      }).then(r => r.data),
+    onSuccess: () => {
+      setShowKnockoutSelect(false)
+      setSelectedPairIds(new Set())
+      invalidate()
+    },
+    onError: (err) => alert(err?.response?.data?.error || "Failed to generate knockout"),
   })
 
   const advanceMut = useMutation({
@@ -1395,9 +1406,11 @@ export default function DuoTournamentAdmin() {
               <Trash2 className="w-4 h-4" /> Delete Season
             </button>
           )}
-          {isRevealed && knockoutRounds.length === 0 && (
-            <button onClick={() => knockoutMut.mutate(season)} disabled={knockoutMut.isPending}
-              className="flex items-center gap-2 bg-gold/20 text-gold border border-gold/30 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gold/30 disabled:opacity-50">
+          {isRevealed && knockoutRounds.length === 0 && !showKnockoutSelect && (
+            <button
+              onClick={() => { setSelectedPairIds(new Set()); setShowKnockoutSelect(true) }}
+              className="flex items-center gap-2 bg-gold/20 text-gold border border-gold/30 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gold/30"
+            >
               <Trophy className="w-4 h-4" /> Generate Knockout
             </button>
           )}
@@ -1414,6 +1427,102 @@ export default function DuoTournamentAdmin() {
           })}
         </div>
       </div>
+
+      {/* ── Manual qualifier selection panel ───────────────────────────── */}
+      {showKnockoutSelect && isRevealed && knockoutRounds.length === 0 && (
+        <div className="card p-5 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-semibold text-white">Select Qualifiers</p>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Choose which pairs advance to the knockout stage. Standings shown for reference.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowKnockoutSelect(false)}
+              className="text-slate-500 hover:text-slate-300"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Groups */}
+          <div className="space-y-4">
+            {Object.entries(groupMap).map(([groupName, rows]) => {
+              const sorted = [...rows].sort((a, b) =>
+                b.points - a.points || (b.gd ?? 0) - (a.gd ?? 0) || (b.gf ?? 0) - (a.gf ?? 0)
+              )
+              return (
+                <div key={groupName}>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                    Group {groupName}
+                  </p>
+                  <div className="rounded-xl border border-surface-border overflow-hidden">
+                    {sorted.map((row, idx) => {
+                      const pairId   = row.duoPairId ?? row.duo_pair_id
+                      const pairName = row.duoName   ?? row.duo_name ?? row.name ?? `Pair #${pairId}`
+                      const selected = selectedPairIds.has(pairId)
+                      return (
+                        <button
+                          key={pairId}
+                          onClick={() => setSelectedPairIds(prev => {
+                            const next = new Set(prev)
+                            next.has(pairId) ? next.delete(pairId) : next.add(pairId)
+                            return next
+                          })}
+                          className={cn(
+                            "w-full flex items-center gap-3 px-4 py-3 text-left transition-colors",
+                            idx > 0 && "border-t border-surface-border",
+                            selected ? "bg-gold/10" : "hover:bg-pitch-800"
+                          )}
+                        >
+                          <span className="w-5 h-5 rounded-full bg-pitch-900 border border-surface-border text-xs text-slate-500 flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span className={cn("flex-1 text-sm font-medium", selected ? "text-white" : "text-slate-300")}>
+                            {pairName}
+                          </span>
+                          <span className="text-xs text-slate-500 tabular-nums">
+                            {row.points}pts&nbsp;&nbsp;GD{(row.gd ?? 0) >= 0 ? "+" : ""}{row.gd ?? 0}
+                          </span>
+                          <div className={cn(
+                            "w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors",
+                            selected ? "bg-gold border-gold" : "border-surface-border"
+                          )}>
+                            {selected && <Check className="w-3 h-3 text-white" />}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center gap-3 pt-1">
+            <p className="text-xs text-slate-500 flex-1">
+              {selectedPairIds.size} pair{selectedPairIds.size !== 1 ? "s" : ""} selected
+              {selectedPairIds.size > 0 && selectedPairIds.size < 2 && " — select at least 2"}
+            </p>
+            <button
+              onClick={() => setShowKnockoutSelect(false)}
+              className="px-4 py-2 rounded-lg border border-surface-border text-slate-400 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => knockoutMut.mutate({ seasonNumber: season, selectedPairIds })}
+              disabled={selectedPairIds.size < 2 || knockoutMut.isPending}
+              className="px-4 py-2.5 rounded-lg bg-gold/20 text-gold border border-gold/30 text-sm font-semibold hover:bg-gold/30 disabled:opacity-40 flex items-center gap-2"
+            >
+              <Trophy className="w-4 h-4" />
+              {knockoutMut.isPending ? "Generating…" : "Generate Knockout →"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {(isPending || isDrawn) && (
         <>

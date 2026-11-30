@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react"
-import { Pencil, Trash2, Check, X, AlertTriangle, ChevronDown, ChevronRight, Users, KeyRound } from "lucide-react"
+import { useState, useEffect, useRef } from "react"
+import { Pencil, Trash2, Check, X, AlertTriangle, ChevronDown, ChevronRight, Users, KeyRound, Camera, Loader2 } from "lucide-react"
 import { useDeleteTeam, useUpdateTeam, useUnassignPlayer, useChangeTeamPassword } from "../../lib/queries"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { teamsApi } from "../../lib/api"
 import PlayerAvatar from "../common/PlayerAvatar"
 import GradeBadge from "../common/GradeBadge"
 import { TeamAvatar } from "../common/TeamLogo"
 import { cn } from "../../lib/utils"
+import { uploadTeamLogo } from "../../lib/supabase"
 
 function RosterPlayerRow({ player }) {
   const [confirmDel, setConfirmDel] = useState(false)
@@ -58,6 +59,7 @@ function RosterPlayerRow({ player }) {
 }
 
 function TeamRow({ team, players }) {
+  const qc                              = useQueryClient()
   const [editing, setEditing]           = useState(false)
   const [name, setName]                 = useState(team.name)
   const [budget, setBudget]             = useState(team.budget ?? 1000)
@@ -67,21 +69,58 @@ function TeamRow({ team, players }) {
   const [newPassword, setNewPassword]   = useState("")
   const [pwdError, setPwdError]         = useState("")
   const [pwdSuccess, setPwdSuccess]     = useState(false)
+  const [logoPreview, setLogoPreview]   = useState(null)   // local blob URL while editing
+  const [logoFile, setLogoFile]         = useState(null)   // File to upload on save
+  const logoInputRef                    = useRef(null)
   const updateTeam                      = useUpdateTeam()
   const deleteTeam                      = useDeleteTeam()
   const changePassword                  = useChangeTeamPassword()
+
+  // Upload logo + save name/budget in one shot
+  const saveWithLogo = useMutation({
+    mutationFn: async ({ id, name, budget, file }) => {
+      let logoUrl = undefined
+      if (file) {
+        logoUrl = await uploadTeamLogo(id, file)
+        // Persist logo via /settings endpoint (admin-accessible)
+        await teamsApi.updateSettings(id, { logoUrl })
+      }
+      // Always save name + budget via main patch
+      return teamsApi.update(id, { name, budget })
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["teams"] })
+      qc.invalidateQueries({ queryKey: ["teams-all"] })
+      setEditing(false)
+      setLogoFile(null)
+      setLogoPreview(null)
+    },
+    onError: (err) => alert(err?.response?.data?.error || err?.message || "Update failed"),
+  })
 
   // Sync budget state when team data is refreshed (e.g. after bulk budget update)
   useEffect(() => { setBudget(team.budget ?? 1000) }, [team.budget])
 
   const roster = players.filter(p => p.teamId === team.id)
 
+  function handleLogoChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setLogoFile(file)
+    setLogoPreview(URL.createObjectURL(file))
+  }
+
   const handleSave = () => {
     if (!name.trim()) return
-    updateTeam.mutate({ id: team.id, name, budget: Number(budget) }, {
-      onSuccess: () => setEditing(false),
-      onError: (err) => alert(err.response?.data?.error || "Update failed"),
-    })
+    saveWithLogo.mutate({ id: team.id, name, budget: Number(budget), file: logoFile })
+  }
+
+  function cancelEdit() {
+    setEditing(false)
+    setName(team.name)
+    if (logoPreview) URL.revokeObjectURL(logoPreview)
+    setLogoPreview(null)
+    setLogoFile(null)
   }
 
   const handleDelete = () => {
@@ -131,15 +170,36 @@ function TeamRow({ team, players }) {
           {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
 
-        {/* Avatar */}
-        <TeamAvatar
-          logoUrl={team.logoUrl}
-          name={team.name}
-          size="w-8 h-8"
-          textSize="text-sm"
-          className="rounded-lg"
-          fallbackClassName="bg-surface-border text-slate-400 rounded-lg"
-        />
+        {/* Avatar — clickable to change logo when editing */}
+        <div className="relative flex-shrink-0">
+          <TeamAvatar
+            logoUrl={logoPreview ?? team.logoUrl}
+            name={team.name}
+            size="w-8 h-8"
+            textSize="text-sm"
+            className="rounded-lg"
+            fallbackClassName="bg-surface-border text-slate-400 rounded-lg"
+          />
+          {editing && (
+            <>
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.click()}
+                title="Change team logo"
+                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center shadow-lg border border-pitch-900 hover:bg-accent/80 transition-colors"
+              >
+                <Camera className="w-2.5 h-2.5 text-white" />
+              </button>
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleLogoChange}
+              />
+            </>
+          )}
+        </div>
 
         {/* Name */}
         <div className="flex-1 min-w-0">
@@ -174,13 +234,15 @@ function TeamRow({ team, players }) {
         <div className="flex items-center gap-2 flex-shrink-0">
           {editing ? (
             <>
-              <button onClick={() => { setEditing(false); setName(team.name) }}
+              <button onClick={cancelEdit}
                 className="w-7 h-7 rounded-lg border border-surface-border flex items-center justify-center text-slate-400 hover:text-white transition-colors">
                 <X className="w-3.5 h-3.5" />
               </button>
-              <button onClick={handleSave} disabled={updateTeam.isPending}
-                className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white transition-colors">
-                <Check className="w-3.5 h-3.5" />
+              <button onClick={handleSave} disabled={saveWithLogo.isPending}
+                className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white transition-colors disabled:opacity-60">
+                {saveWithLogo.isPending
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Check className="w-3.5 h-3.5" />}
               </button>
             </>
           ) : confirmDel ? (
@@ -206,7 +268,7 @@ function TeamRow({ team, players }) {
                 title="Change password">
                 <KeyRound className="w-3.5 h-3.5" />
               </button>
-              <button onClick={() => { setEditing(true); setChangingPwd(false) }}
+              <button onClick={() => { setEditing(true); setChangingPwd(false); setLogoPreview(null); setLogoFile(null) }}
                 className="w-7 h-7 rounded-lg hover:bg-surface flex items-center justify-center text-slate-400 hover:text-white transition-colors"
                 title="Edit name">
                 <Pencil className="w-3.5 h-3.5" />

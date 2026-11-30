@@ -22,6 +22,23 @@ import { useCachedImage } from "../hooks/useCachedImage"
 
 const CARD_COLORS = { silver: "text-slate-300", gold: "text-gold", purple: "text-purple-300" }
 
+function CallBanner({ callBanner }) {
+  if (!callBanner) return null
+  const styles = {
+    "SOLD!":    "bg-rose-500/20 border-rose-500/50 text-rose-300",
+    "2ND CALL": "bg-orange-500/20 border-orange-500/50 text-orange-300",
+    "1ST CALL": "bg-amber-500/20 border-amber-500/50 text-amber-300",
+  }
+  return (
+    <div className={cn(
+      "text-center font-extrabold text-2xl py-3 px-6 rounded-xl border mb-3 tracking-widest animate-pulse",
+      styles[callBanner] || "bg-amber-500/20 border-amber-500/50 text-amber-300"
+    )}>
+      🔔 {callBanner}
+    </div>
+  )
+}
+
 function FormDot({ result }) {
   const styles = {
     W: "bg-emerald-500/20 text-emerald-400 border-emerald-500/40",
@@ -81,7 +98,7 @@ function PrevTeamLogo({ session, teamLogoById, teamNameById }) {
 
 
 // Full auction stage panel with player bg image as hero background
-function AuctionStagePanel({ session, teamLogoById, teamNameById, currentPlayer, bidBumping, timerActive, waitingForBid, timeLeft }) {
+function AuctionStagePanel({ session, teamLogoById, teamNameById, currentPlayer, bidBumping, timerActive, waitingForBid, timeLeft, callBanner }) {
   const preset    = getAvatarById(session.currentPlayerAvatarId)
   const rawAvatar = session.currentPlayerAvatarUrl   || preset?.thumb || null
   const rawBg     = session.currentPlayerAvatarBgUrl || preset?.bg    || null
@@ -159,6 +176,7 @@ function AuctionStagePanel({ session, teamLogoById, teamNameById, currentPlayer,
             {timerActive && (
               <div className={cn("auction-timer", timeLeft <= 5 && "red")}>⏱ {timeLeft}s</div>
             )}
+            <CallBanner callBanner={callBanner} />
           </>
         ) : (
           <>
@@ -252,7 +270,7 @@ function MobileTeamsDrawer({ teams, sales, retentions, budgetPerTeam }) {
 // surface a confirmation dialog — "Someone just bid ₹X. Still want ₹Y?" —
 // so the owner can consciously confirm or cancel rather than getting silently
 // rejected.
-function BidPanel({ session, myTeam }) {
+function BidPanel({ session, myTeam, timeLeft, waitingForBid }) {
   const [amount, setAmount]           = useState("")
   const [loading, setLoading]         = useState(false)
   const [error, setError]             = useState(null)
@@ -265,6 +283,8 @@ function BidPanel({ session, myTeam }) {
   const budget   = myTeam?.budget ?? 0
   const hasPlayer = !!session.currentPlayerId
   const isMyTeamLeading = session.currentBidderTeamId === myTeam?.id
+  // Timer expired — disable all bidding once countdown hits 0
+  const timerExpired = !waitingForBid && timeLeft === 0 && hasPlayer
 
   // Clear success flash after 2 s
   useEffect(() => {
@@ -392,6 +412,12 @@ function BidPanel({ session, myTeam }) {
           </p>
         )}
 
+        {timerExpired && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-center text-sm font-semibold text-rose-400">
+            ⛔ Bidding closed — timer has expired
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="flex gap-2">
           <div className="relative flex-1">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-mono">₹</span>
@@ -405,7 +431,7 @@ function BidPanel({ session, myTeam }) {
               onChange={e => { setAmount(e.target.value); setError(null) }}
               onKeyDown={handleKeyDown}
               placeholder={`Min ₹${minBid}`}
-              disabled={loading}
+              disabled={loading || timerExpired}
               className={cn(
                 "w-full pl-7 pr-3 py-2.5 rounded-xl border bg-pitch-900 text-white font-mono text-sm",
                 "focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent",
@@ -416,7 +442,7 @@ function BidPanel({ session, myTeam }) {
           </div>
           <button
             type="submit"
-            disabled={loading || !amount}
+            disabled={loading || !amount || timerExpired}
             className={cn(
               "px-5 py-2.5 rounded-xl font-bold text-sm transition-all",
               success
@@ -429,17 +455,21 @@ function BidPanel({ session, myTeam }) {
           </button>
         </form>
 
-        {/* Quick-pick buttons */}
+        {/* Quick-raise buttons: +1 / +5 / +10 above current bid */}
         <div className="flex flex-wrap gap-2">
-          {[minBid, minBid + 5, minBid + 10, minBid + 25].filter(v => v <= budget).map(v => (
-            <button
-              key={v}
-              onClick={() => setAmount(String(v))}
-              className="text-xs px-3 py-1 rounded-lg bg-pitch-900 border border-surface-border text-slate-300 hover:border-accent/50 hover:text-white transition-colors font-mono"
-            >
-              ₹{v}
-            </button>
-          ))}
+          {[1, 5, 10].map(raise => {
+            const v = (session.currentBid ?? 0) + raise
+            if (v > budget || timerExpired) return null
+            return (
+              <button
+                key={raise}
+                onClick={() => { setAmount(String(v)); setError(null) }}
+                className="text-xs px-3 py-1 rounded-lg bg-pitch-900 border border-surface-border text-slate-300 hover:border-accent/50 hover:text-white transition-colors font-mono"
+              >
+                +{raise} (₹{v})
+              </button>
+            )
+          })}
         </div>
 
         {error && (
@@ -477,7 +507,7 @@ export default function TeamAuctionLive() {
   const { data: allPlayers = [] } = usePlayers()
   const { data } = useAuctionCurrent()
   const { data: currentPlayer } = usePlayer(data?.session?.currentPlayerId)
-  const { timeLeft, timerActive, waitingForBid } = useAuctionTimer(data?.session)
+  const { timeLeft, timerActive, waitingForBid, callBanner } = useAuctionTimer(data?.session)
   const bidBumping = useBumpOnChange(data?.session?.currentBid)
   useAuctionReveal(data, { showMilestoneBanners: false })
   useAuctionSocket()
@@ -558,7 +588,7 @@ export default function TeamAuctionLive() {
         <div className="space-y-4">
           {/* Current player */}
           {/* Resolve player bg for the hero panel */}
-          {session && <AuctionStagePanel session={session} teamLogoById={teamLogoById} teamNameById={teamNameById} currentPlayer={currentPlayer} bidBumping={bidBumping} timerActive={timerActive} waitingForBid={waitingForBid} timeLeft={timeLeft} />}
+          {session && <AuctionStagePanel session={session} teamLogoById={teamLogoById} teamNameById={teamNameById} currentPlayer={currentPlayer} bidBumping={bidBumping} timerActive={timerActive} waitingForBid={waitingForBid} timeLeft={timeLeft} callBanner={callBanner} />}
 
           {/* Overall career record — total wins/draws/losses, games
               played, goals, filterable by match type. Distinct from the
@@ -580,7 +610,7 @@ export default function TeamAuctionLive() {
 
           {/* Team-owner bid panel — only shown to team_owner role */}
           {userRole === "team_owner" && myTeam && (
-            <BidPanel session={session} myTeam={myTeam} />
+            <BidPanel session={session} myTeam={myTeam} timeLeft={timeLeft} waitingForBid={waitingForBid} />
           )}
 
           <SmartAnalysis

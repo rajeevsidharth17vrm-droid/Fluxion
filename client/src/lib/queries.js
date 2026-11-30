@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query"
 import { teamsApi, playersApi, recordsApi, fixturesApi, tradesApi, lineupsApi, favoritesApi, settingsApi, leagueInfoApi, uclApi, weeklyApi, uclKnockoutApi, auctionApi, revolutionApi, scoutingApi, auctionTargetsApi, auctionIntelApi, winrateApi, specialEditionsApi, teamKnockoutApi } from "./api"
 
 export const QK = {
@@ -587,6 +587,19 @@ export const useFixtureRecords = (fixtureId) =>
     refetchInterval: 30000, // poll every 30s so both teams see each other's updates
   })
 
+// Fetch records for multiple fixture IDs and merge them (used by MVP rankings)
+export const useAllFixtureRecords = (fixtureIds = []) => {
+  const results = useQueries({
+    queries: fixtureIds.map(id => ({
+      queryKey: ["fixture-records", id],
+      queryFn:  () => recordsApi.byFixture(id),
+      staleTime: 60000,
+    })),
+  })
+  const data = results.flatMap(r => r.data ?? [])
+  return { data }
+}
+
 export const useEditTeamRecord = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -889,10 +902,13 @@ export const useUclKnockoutList = () =>
 export const useUclKnockout = (id) =>
   useQuery({ queryKey: ["ucl-knockout", id], queryFn: () => uclKnockoutApi.get(id), enabled: !!id })
 
+export const useUclGroupStandings = () =>
+  useQuery({ queryKey: ["ucl-group-standings-all"], queryFn: uclKnockoutApi.groupStandings })
+
 export const useCreateUclKnockout = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (name) => uclKnockoutApi.create(name),
+    mutationFn: ({ name, selectedPlayerIds }) => uclKnockoutApi.create(name, selectedPlayerIds),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ucl-knockout-list"] }),
   })
 }

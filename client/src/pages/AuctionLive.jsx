@@ -62,8 +62,26 @@ function PrevTeamLogo({ session, teamLogoById, teamNameById }) {
 }
 
 
+// Call banner shown during the final countdown phases
+function CallBanner({ callBanner }) {
+  if (!callBanner) return null
+  const styles = {
+    "SOLD!":    "bg-rose-500/20 border-rose-500/50 text-rose-300",
+    "2ND CALL": "bg-orange-500/20 border-orange-500/50 text-orange-300",
+    "1ST CALL": "bg-amber-500/20 border-amber-500/50 text-amber-300",
+  }
+  return (
+    <div className={cn(
+      "text-center font-extrabold text-2xl py-3 px-6 rounded-xl border mb-3 tracking-widest animate-pulse",
+      styles[callBanner] || "bg-amber-500/20 border-amber-500/50 text-amber-300"
+    )}>
+      🔔 {callBanner}
+    </div>
+  )
+}
+
 // Full auction stage panel with player bg image as hero background
-function AuctionStagePanel({ session, teamLogoById, teamNameById, bidBumping, timerActive, waitingForBid, timeLeft }) {
+function AuctionStagePanel({ session, teamLogoById, teamNameById, bidBumping, timerActive, waitingForBid, timeLeft, callBanner }) {
   const preset    = getAvatarById(session.currentPlayerAvatarId)
   const rawAvatar = session.currentPlayerAvatarUrl   || preset?.thumb || null
   const rawBg     = session.currentPlayerAvatarBgUrl || preset?.bg    || null
@@ -103,6 +121,7 @@ function AuctionStagePanel({ session, teamLogoById, teamNameById, bidBumping, ti
             {timerActive && (
               <div className={cn("auction-timer", timeLeft <= 5 && "red")}>⏱ {timeLeft}s</div>
             )}
+            <CallBanner callBanner={callBanner} />
           </>
         ) : (
           <>
@@ -118,7 +137,7 @@ function AuctionStagePanel({ session, teamLogoById, teamNameById, bidBumping, ti
 export default function AuctionLive() {
   const navigate = useNavigate()
   const { data } = useAuctionCurrent()
-  const { timeLeft, timerActive, waitingForBid } = useAuctionTimer(data?.session)
+  const { timeLeft, timerActive, waitingForBid, callBanner } = useAuctionTimer(data?.session)
   const bidBumping = useBumpOnChange(data?.session?.currentBid)
   const [narratives, setNarratives] = useState([])
   useAuctionReveal(data, {
@@ -225,7 +244,7 @@ export default function AuctionLive() {
 
           {/* Current player */}
           {/* Resolve player bg for the hero panel */}
-          <AuctionStagePanel session={session} teamLogoById={teamLogoById} teamNameById={teamNameById} bidBumping={bidBumping} timerActive={timerActive} waitingForBid={waitingForBid} timeLeft={timeLeft} />
+          <AuctionStagePanel session={session} teamLogoById={teamLogoById} teamNameById={teamNameById} bidBumping={bidBumping} timerActive={timerActive} waitingForBid={waitingForBid} timeLeft={timeLeft} callBanner={callBanner} />
 
           {/* Recent sales */}
           <div className="card p-4">
@@ -235,9 +254,7 @@ export default function AuctionLive() {
               {sales.slice(0, 20).map(s => (
                 <div key={s.id} className="flex items-center justify-between text-sm border-b border-surface-border/40 pb-2 last:border-0">
                   <span className="text-slate-300">{s.playerName} → <span className="text-white font-medium">{s.teamName}</span></span>
-                  <span className="text-gold font-mono font-semibold">
-                    ₹{s.price}{s.rtmUsed && <span className="text-xs text-purple-400 ml-1.5">RTM</span>}
-                  </span>
+                  <span className="text-gold font-mono font-semibold">₹{s.price}</span>
                 </div>
               ))}
             </div>

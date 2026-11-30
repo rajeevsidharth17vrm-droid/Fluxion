@@ -1,8 +1,87 @@
 import { useState, useEffect, useRef } from "react"
-import { CheckCircle, ChevronDown, ChevronUp, Loader2, Pencil, Trash2, X, Save, Download } from "lucide-react"
+import { CheckCircle, ChevronDown, ChevronUp, Loader2, Pencil, Trash2, X, Save, Download, Trophy } from "lucide-react"
 import { toPng } from "html-to-image"
 import { cn } from "../../lib/utils"
-import { useLogTeamRecord, useFixtureRecords, useEditTeamRecord, useDeleteTeamRecord, useLineup } from "../../lib/queries"
+import { useLogTeamRecord, useFixtureRecords, useEditTeamRecord, useDeleteTeamRecord, useLineup, useAllFixtureRecords } from "../../lib/queries"
+
+// ── MVP Rankings ─────────────────────────────────────────────────────────────
+function MvpDropdown({ allPlayers, fixtures }) {
+  const [open, setOpen] = useState(false)
+
+  // Gather all fixture IDs from completed fixtures
+  const completedFixtureIds = fixtures
+    .filter(f => f.status === "completed")
+    .map(f => f.id)
+
+  // Build player points from allPlayers match records
+  // We compute points from match_records across all fixture IDs
+  const { data: allRecords = [] } = useAllFixtureRecords(completedFixtureIds)
+
+  const playerPoints = {}
+  for (const r of allRecords) {
+    const pts = r.result === "win" ? 3 : r.result === "draw" ? 1 : 0
+    if (!playerPoints[r.playerId]) playerPoints[r.playerId] = { name: r.playerName, pts: 0, wins: 0, draws: 0, losses: 0, teamName: r.teamName }
+    playerPoints[r.playerId].pts += pts
+    if (r.result === "win")       playerPoints[r.playerId].wins++
+    else if (r.result === "draw") playerPoints[r.playerId].draws++
+    else                          playerPoints[r.playerId].losses++
+  }
+
+  const top15 = Object.entries(playerPoints)
+    .sort((a, b) => b[1].pts - a[1].pts || b[1].wins - a[1].wins)
+    .slice(0, 15)
+
+  const RANK_COLORS = ["#fbbf24", "#94a3b8", "#cd7c3b"]
+
+  return (
+    <div className="mb-4">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/25 hover:border-amber-500/40 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-amber-400" />
+          <span className="text-sm font-bold text-amber-300 tracking-wide">MVP Rankings</span>
+          <span className="text-xs text-slate-500">Top 15 players by points</span>
+        </div>
+        {open ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+      </button>
+
+      {open && (
+        <div className="mt-2 rounded-xl border border-surface-border bg-pitch-900 overflow-hidden">
+          {top15.length === 0 ? (
+            <p className="text-center text-slate-500 text-sm py-6">No results logged yet</p>
+          ) : (
+            <div className="divide-y divide-surface-border">
+              {top15.map(([playerId, data], i) => (
+                <div key={playerId} className="flex items-center gap-3 px-4 py-2.5">
+                  <span
+                    className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-black flex-shrink-0"
+                    style={i < 3
+                      ? { background: `${RANK_COLORS[i]}22`, color: RANK_COLORS[i], border: `1px solid ${RANK_COLORS[i]}44` }
+                      : { background: "rgba(255,255,255,0.05)", color: "#64748b" }
+                    }
+                  >
+                    {i + 1}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">{data.name}</p>
+                    {data.teamName && <p className="text-xs text-slate-500 truncate">{data.teamName}</p>}
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-mono flex-shrink-0">
+                    <span className="text-slate-500">{data.wins}W {data.draws}D {data.losses}L</span>
+                    <span className="font-black text-amber-400 text-sm w-8 text-right">{data.pts}</span>
+                    <span className="text-slate-600 text-[10px]">pts</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const RESULTS = [
   { value: "win",  label: "Win",  color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
@@ -31,29 +110,30 @@ export default function TeamResults({ fixtures, myPlayers, allPlayers, myTeamId,
     ? `${KO_LABELS[firstFix.knockoutMatchType] ?? "Knockout"} · Leg ${firstFix.knockoutLeg}`
     : `Round ${currentRound} · Current matchday`
 
-  if (currentFixtures.length === 0) {
-    return (
-      <div className="card px-6 py-12 text-center">
-        <CheckCircle className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-        <p className="text-slate-400 font-medium">No active fixture</p>
-        <p className="text-sm text-slate-600 mt-1">Results will appear here once the admin schedules your next matchday</p>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-4">
-      <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold">{matchdayLabel}</p>
-      {currentFixtures.map(fixture => (
-        <FixtureResultCard
-          key={fixture.id}
-          fixture={fixture}
-          myPlayers={myPlayers}
-          allPlayers={allPlayers}
-          myTeamId={myTeamId}
-          myTeam={myTeam}
-        />
-      ))}
+      <MvpDropdown allPlayers={allPlayers} fixtures={fixtures} />
+      {currentFixtures.length === 0 ? (
+        <div className="card px-6 py-12 text-center">
+          <CheckCircle className="w-8 h-8 text-slate-600 mx-auto mb-3" />
+          <p className="text-slate-400 font-medium">No active fixture</p>
+          <p className="text-sm text-slate-600 mt-1">Results will appear here once the admin schedules your next matchday</p>
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold">{matchdayLabel}</p>
+          {currentFixtures.map(fixture => (
+            <FixtureResultCard
+              key={fixture.id}
+              fixture={fixture}
+              myPlayers={myPlayers}
+              allPlayers={allPlayers}
+              myTeamId={myTeamId}
+              myTeam={myTeam}
+            />
+          ))}
+        </>
+      )}
     </div>
   )
 }
@@ -222,8 +302,8 @@ function FixtureResultCard({ fixture, myPlayers, allPlayers, myTeamId, myTeam })
     try {
       const isWalkover  = entry.result === "walkover" || entry.result === "walkover_opp"
       const result      = entry.result === "walkover" ? "loss" : entry.result === "walkover_opp" ? "win" : entry.result
-      const playerScore = entry.result === "walkover" ? 0 : entry.result === "walkover_opp" ? 3 : Number(entry.playerScore)
-      const oppScore    = entry.result === "walkover" ? 3 : entry.result === "walkover_opp" ? 0 : Number(entry.oppScore)
+      const playerScore = entry.result === "walkover" ? 0 : entry.result === "walkover_opp" ? 1 : Number(entry.playerScore)
+      const oppScore    = entry.result === "walkover" ? 1 : entry.result === "walkover_opp" ? 0 : Number(entry.oppScore)
 
       await logRecord.mutateAsync({
         playerId:      Number(entry.myPlayerId),
@@ -799,7 +879,7 @@ function EntryRow({ entry, myPlayers, oppPlayers, onChange, onSubmit, onRemove, 
             ? "text-xs text-emerald-400 bg-emerald-400/10 border border-emerald-400/25 px-3 py-1.5 rounded"
             : "text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-3 py-1.5 rounded"
           }>
-            {entry.result === "walkover_opp" ? "3 – 0 (WO)" : "0 – 3 (WO)"}
+            {entry.result === "walkover_opp" ? "1 – 0 (WO)" : "0 – 1 (WO)"}
           </span>
         </div>
       )}

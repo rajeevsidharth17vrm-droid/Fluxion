@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronDown, ChevronUp, CheckCircle, Loader2, Users } from "lucide-react"
+import { ChevronDown, ChevronUp, CheckCircle, Loader2, Users, Pencil, Trash2, Save, X } from "lucide-react"
 import { cn } from "../../lib/utils"
 import { useFixtures, usePlayers, useFixtureRecords } from "../../lib/queries"
 import { recordsApi } from "../../lib/api"
@@ -55,13 +55,162 @@ function AdminEntryRow({ entry, myPlayers, oppPlayers, onChange, onSubmit, submi
           </>
         )}
         {isWalkover && (
-          <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">0 – 3 (WO)</span>
+          <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">0 – 2 (WO)</span>
         )}
         <button onClick={onSubmit} disabled={!canSubmit || submitting}
           className={cn("px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex-shrink-0",
             canSubmit ? "bg-accent/15 text-accent border border-accent/25 hover:bg-accent/25"
                       : "bg-pitch-900 text-slate-600 border border-surface-border cursor-not-allowed")}>
           {submitting ? <Loader2 className="w-3 h-3 animate-spin" /> : "Log"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function LoggedAdminRow({ record: r, homePlayers, fixtureId, onChanged }) {
+  const qc = useQueryClient()
+  const [editing, setEditing]     = useState(false)
+  const [saving, setSaving]       = useState(false)
+  const [deleting, setDeleting]   = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
+
+  const isHome    = homePlayers.some(p => p.id === r.playerId)
+  const homeName  = isHome ? r.playerName  : r.opponentName
+  const awayName  = isHome ? r.opponentName : r.playerName
+  const result    = isHome ? r.result : (r.result === "win" ? "loss" : r.result === "loss" ? "win" : "draw")
+  const homeScore = isHome ? r.playerScore : r.opponentScore
+  const awayScore = isHome ? r.opponentScore : r.playerScore
+
+  // Edit state mirrors the record's current values
+  const [editResult, setEditResult]   = useState(r.isWalkover ? (r.result === "win" ? "walkover_away" : "walkover_home") : r.result)
+  const [editHome,   setEditHome]     = useState(homeScore ?? "")
+  const [editAway,   setEditAway]     = useState(awayScore ?? "")
+
+  const isEditWalkover = editResult === "walkover_home" || editResult === "walkover_away"
+
+  async function handleSave() {
+    setSaving(true)
+    try {
+      const isWO     = isEditWalkover
+      const resolved = isWO ? (editResult === "walkover_home" ? "loss" : "win") : editResult
+      // playerScore / opponentScore from the perspective of r.playerId (the stored "home" of the record)
+      let pScore, oScore
+      if (isWO) {
+        pScore = isHome
+          ? (editResult === "walkover_home" ? 0 : 2)
+          : (editResult === "walkover_home" ? 2 : 0)
+        oScore = isHome
+          ? (editResult === "walkover_home" ? 2 : 0)
+          : (editResult === "walkover_home" ? 0 : 2)
+      } else {
+        pScore = isHome ? Number(editHome) : Number(editAway)
+        oScore = isHome ? Number(editAway) : Number(editHome)
+      }
+      await recordsApi.updateTeam(r.id, {
+        result:        resolved,
+        playerScore:   pScore,
+        opponentScore: oScore,
+        isWalkover:    isWO,
+      })
+      qc.invalidateQueries({ queryKey: ["fixture-records", fixtureId] })
+      onChanged()
+      setEditing(false)
+    } catch (err) {
+      alert(err?.response?.data?.error || "Failed to update result")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!confirmDel) { setConfirmDel(true); return }
+    setDeleting(true)
+    try {
+      await recordsApi.deleteTeam(r.id)
+      qc.invalidateQueries({ queryKey: ["fixture-records", fixtureId] })
+      onChanged()
+    } catch (err) {
+      alert(err?.response?.data?.error || "Failed to delete result")
+    } finally {
+      setDeleting(false)
+      setConfirmDel(false)
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="bg-pitch-800 rounded-lg px-3 py-2.5 space-y-2 border border-accent/20">
+        <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold">
+          <span className="text-white truncate">{homeName}</span>
+          <span className="text-slate-600 flex-shrink-0">vs</span>
+          <span className="text-white truncate text-right flex-1">{awayName}</span>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select value={editResult} onChange={e => setEditResult(e.target.value)}
+            className="flex-1 bg-pitch-900 border border-surface-border rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-accent/40 min-w-0">
+            <option value="win">Win (Home)</option>
+            <option value="draw">Draw</option>
+            <option value="loss">Loss (Home)</option>
+            <option value="walkover_home">Walkover (Home gave WO)</option>
+            <option value="walkover_away">Walkover (Away gave WO)</option>
+          </select>
+          {!isEditWalkover && (
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <input type="number" min="0" value={editHome} onChange={e => setEditHome(e.target.value)}
+                className="w-12 text-center bg-pitch-900 border border-surface-border rounded-md py-1.5 text-xs text-white focus:outline-none focus:border-accent/40" />
+              <span className="text-slate-600 text-xs">–</span>
+              <input type="number" min="0" value={editAway} onChange={e => setEditAway(e.target.value)}
+                className="w-12 text-center bg-pitch-900 border border-surface-border rounded-md py-1.5 text-xs text-white focus:outline-none focus:border-accent/40" />
+            </div>
+          )}
+          {isEditWalkover && (
+            <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">
+              {editResult === "walkover_home" ? "0 – 2" : "2 – 0"} (WO)
+            </span>
+          )}
+          <div className="flex gap-1 flex-shrink-0 ml-auto">
+            <button onClick={handleSave} disabled={saving}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-xs font-semibold hover:bg-emerald-500/25 transition-colors disabled:opacity-50">
+              {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+              Save
+            </button>
+            <button onClick={() => setEditing(false)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-700/50 text-slate-400 border border-surface-border text-xs font-semibold hover:bg-slate-700 transition-colors">
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2 bg-pitch-800 rounded-lg px-3 py-2 text-sm group">
+      <span className="text-slate-300 flex-1 truncate">{homeName}</span>
+      {homeScore != null && !r.isWalkover && <span className="text-xs font-mono text-slate-400 flex-shrink-0">{homeScore}–{awayScore}</span>}
+      {r.isWalkover && <span className="text-xs font-bold text-orange-400 flex-shrink-0">WO</span>}
+      <span className={cn("text-xs font-bold px-2 py-0.5 rounded border flex-shrink-0",
+        r.isWalkover ? RESULT_COLOR.walkover : RESULT_COLOR[result]
+      )}>
+        {r.isWalkover ? "WALKOVER" : result === "win" ? "HOME WIN" : result === "loss" ? "AWAY WIN" : "DRAW"}
+      </span>
+      <span className="text-slate-300 flex-1 text-right truncate">{awayName}</span>
+      {/* Action buttons */}
+      <div className="flex items-center gap-1 ml-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button onClick={() => setEditing(true)}
+          className="p-1 rounded hover:bg-white/10 text-slate-500 hover:text-accent transition-colors"
+          title="Edit result">
+          <Pencil className="w-3.5 h-3.5" />
+        </button>
+        <button onClick={handleDelete} disabled={deleting}
+          className={cn("p-1 rounded transition-colors",
+            confirmDel
+              ? "bg-rose-500/20 text-rose-400 hover:bg-rose-500/30"
+              : "hover:bg-white/10 text-slate-500 hover:text-rose-400"
+          )}
+          title={confirmDel ? "Click again to confirm delete" : "Delete result"}>
+          {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
         </button>
       </div>
     </div>
@@ -112,8 +261,8 @@ function FixtureCard({ fixture, allPlayers }) {
       // walkover_home = home player gave WO → home loses 0-3
       // walkover_away = away player gave WO → away loses 0-3 (home wins)
       const result      = isWalkover ? (entry.result === "walkover_home" ? "loss" : "win") : entry.result
-      const playerScore = isWalkover ? (entry.result === "walkover_home" ? 0 : 3) : (Number(entry.playerScore) || 0)
-      const oppScore    = isWalkover ? (entry.result === "walkover_home" ? 3 : 0) : (Number(entry.oppScore) || 0)
+      const playerScore = isWalkover ? (entry.result === "walkover_home" ? 0 : 2) : (Number(entry.playerScore) || 0)
+      const oppScore    = isWalkover ? (entry.result === "walkover_home" ? 2 : 0) : (Number(entry.oppScore) || 0)
 
       await recordsApi.create({
         playerId:      Number(entry.myPlayerId),
@@ -180,28 +329,15 @@ function FixtureCard({ fixture, allPlayers }) {
           {existingRecords.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold">Logged results</p>
-              {existingRecords.map(r => {
-                const isHome    = homePlayers.some(p => p.id === r.playerId)
-                const homeName  = isHome ? r.playerName  : r.opponentName
-                const awayName  = isHome ? r.opponentName : r.playerName
-                const result    = isHome ? r.result : (r.result === "win" ? "loss" : r.result === "loss" ? "win" : "draw")
-                const homeScore = isHome ? r.playerScore : r.opponentScore
-                const awayScore = isHome ? r.opponentScore : r.playerScore
-                const chip = { win: RESULT_COLOR.win, draw: RESULT_COLOR.draw, loss: RESULT_COLOR.loss }[result]
-                return (
-                  <div key={r.id} className="flex items-center gap-2 bg-pitch-800 rounded-lg px-3 py-2 text-sm">
-                    <span className="text-slate-300 flex-1 truncate">{homeName}</span>
-                    {homeScore != null && !r.isWalkover && <span className="text-xs font-mono text-slate-400 flex-shrink-0">{homeScore}–{awayScore}</span>}
-                    {r.isWalkover && <span className="text-xs font-bold text-orange-400 flex-shrink-0">WO</span>}
-                    <span className={cn("text-xs font-bold px-2 py-0.5 rounded border flex-shrink-0",
-                      r.isWalkover ? RESULT_COLOR.walkover : RESULT_COLOR[result]
-                    )}>
-                      {r.isWalkover ? "WALKOVER" : result === "win" ? "HOME WIN" : result === "loss" ? "AWAY WIN" : "DRAW"}
-                    </span>
-                    <span className="text-slate-300 flex-1 text-right truncate">{awayName}</span>
-                  </div>
-                )
-              })}
+              {existingRecords.map(r => (
+                <LoggedAdminRow
+                  key={r.id}
+                  record={r}
+                  homePlayers={homePlayers}
+                  fixtureId={fixture.id}
+                  onChanged={refetch}
+                />
+              ))}
             </div>
           )}
 

@@ -23,6 +23,23 @@ import api from "../lib/api"
 
 const CARD_COLORS = { silver: "border-slate-400 text-slate-300", gold: "border-gold text-gold", purple: "border-purple-400 text-purple-300" }
 
+function CallBanner({ callBanner }) {
+  if (!callBanner) return null
+  const styles = {
+    "SOLD!":    "bg-rose-500/20 border-rose-500/50 text-rose-300",
+    "2ND CALL": "bg-orange-500/20 border-orange-500/50 text-orange-300",
+    "1ST CALL": "bg-amber-500/20 border-amber-500/50 text-amber-300",
+  }
+  return (
+    <div className={cn(
+      "text-center font-extrabold text-2xl py-3 px-6 rounded-xl border mb-3 tracking-widest animate-pulse",
+      styles[callBanner] || "bg-amber-500/20 border-amber-500/50 text-amber-300"
+    )}>
+      🔔 {callBanner}
+    </div>
+  )
+}
+
 // ── Succession Linker — relegated team → new team ────────────────────────────
 function SuccessionLinker({ teams }) {
   const [relegatedId, setRelegatedId] = useState("")
@@ -60,7 +77,7 @@ function SuccessionLinker({ teams }) {
       {links.map(l => (
         <div key={l.new_team_id} className="flex items-center gap-2 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-2">
           <span className="text-xs text-amber-300 flex-1">
-            <span className="font-semibold">{l.new_team_name}</span> inherits RTM & retention from <span className="line-through text-slate-500">{l.relegated_name}</span>
+            <span className="font-semibold">{l.new_team_name}</span> inherits retention from<span className="line-through text-slate-500">{l.relegated_name}</span>
           </span>
           <button onClick={() => handleRemove(l.new_team_id)} className="text-slate-500 hover:text-rose-400 text-xs">✕</button>
         </div>
@@ -354,67 +371,6 @@ function RetentionScreen({ session, teams, allPlayers, retentions = [], pool = [
   )
 }
 
-// ── RTM modal (3-step, purely local state) ───────────────────────────────
-function RtmModal({ player, currentBidderName, currentBid, prevTeamName, rtmUsedCount = 0, onResolve, onClose }) {
-  const [step, setStep] = useState(1)
-  const [finalBid, setFinalBid] = useState(currentBid)
-  const rtmRemaining = 1 - rtmUsedCount
-  const rtmBlocked = rtmUsedCount >= 1
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center">
-      <div className="card p-6 max-w-sm w-full mx-4">
-        {step === 1 && (
-          <>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-bold text-white">🃏 RTM Opportunity</h3>
-              <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${rtmBlocked ? "bg-rose-400/20 text-rose-400" : "bg-accent/20 text-accent"}`}>
-                RTM {rtmUsedCount > 0 ? "used" : "available"}
-              </span>
-            </div>
-            <p className="text-sm text-slate-400 mb-4">
-              <strong>{prevTeamName}</strong>, your former player <strong>{player}</strong> is about to be sold to <strong>{currentBidderName}</strong> for ₹{currentBid}. Use your Right to Match?
-              {rtmBlocked && <span className="block mt-2 text-rose-400 font-semibold">⛔ {prevTeamName} has already bought a player via RTM. Cannot RTM again.</span>}
-            </p>
-            <div className="flex gap-2">
-              <button onClick={() => onResolve({ rtmUsed: false })} className="flex-1 py-2 rounded-lg border border-surface-border text-slate-400">No, let them go</button>
-              <button
-                onClick={() => setStep(2)}
-                disabled={rtmBlocked}
-                className="flex-1 py-2 rounded-lg bg-accent text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {rtmBlocked ? "RTM Unavailable" : `Yes, use RTM`}
-              </button>
-            </div>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <h3 className="font-bold text-white mb-2">⚡ RTM Triggered</h3>
-            <p className="text-sm text-slate-400 mb-3"><strong>{currentBidderName}</strong>, one final chance to raise your bid (current: ₹{currentBid}).</p>
-            <input type="number" value={finalBid} onChange={e => setFinalBid(Number(e.target.value))}
-              className="w-full bg-pitch-800 border border-surface-border rounded-lg px-3 py-2 text-white mb-4" />
-            <button onClick={() => setStep(3)} className="w-full py-2 rounded-lg bg-accent text-white font-semibold">Submit Final Bid</button>
-          </>
-        )}
-        {step === 3 && (
-          <>
-            <h3 className="font-bold text-white mb-2">🎯 Final Match Decision</h3>
-            <p className="text-sm text-slate-400 mb-4">
-              Final price is ₹{finalBid}. <strong>{prevTeamName}</strong>, match it and claim {player}, or let {currentBidderName} keep them?
-            </p>
-            <div className="flex gap-2">
-              <button onClick={() => onResolve({ rtmUsed: true, prevTeamWins: false, finalBid })} className="flex-1 py-2 rounded-lg border border-surface-border text-slate-400">Leave player</button>
-              <button onClick={() => onResolve({ rtmUsed: true, prevTeamWins: true, finalBid })} className="flex-1 py-2 rounded-lg bg-emerald-500 text-white font-semibold">Match & Buy</button>
-            </div>
-          </>
-        )}
-        <button onClick={onClose} className="mt-3 text-xs text-slate-500 w-full text-center">Cancel</button>
-      </div>
-    </div>
-  )
-}
-
 // ── Wrapper that handles the "which teams are in this auction?" question
 // for live sessions that may have a null team_ids (created before the fix).
 // Shows a one-time team picker until the admin saves the selection,
@@ -553,9 +509,8 @@ function LiveAuctionScreen({ session, pool = [], sales = [], teams = [], retenti
   const advanceRound = useAdvanceAuctionRound()
   const completeAuction = useCompleteAuction()
   const [customBids, setCustomBids] = useState({}) // teamId -> string amount
-  const [showRtm, setShowRtm] = useState(false)
 
-  const { timeLeft, timerActive, waitingForBid, shake, goingText } = useAuctionTimer(session)
+  const { timeLeft, timerActive, waitingForBid, shake, goingText, callBanner } = useAuctionTimer(session)
   const bidBumping = useBumpOnChange(session.currentBid)
 
   const teamNameById = Object.fromEntries(teams.map(t => [t.id, t.name]))
@@ -565,23 +520,17 @@ function LiveAuctionScreen({ session, pool = [], sales = [], teams = [], retenti
   const round1Unsold = pool.filter(p => p.status === "unsold_r1").length
 
   const handleSellClick = () => {
-    // Unified "End Bidding" — matches the original app's endAuction():
-    // no bidder yet means nobody wants this player, so mark unsold
-    // instead of trying to sell to no one.
+    // Unified "End Bidding" — no bidder means nobody wants this player,
+    // so mark unsold instead of trying to sell to no one.
     if (!session.currentBidderTeamId) {
       markUnsold.mutate(session.id)
       return
     }
-    if (currentPoolEntry?.prevTeamId && currentPoolEntry.prevTeamId !== session.currentBidderTeamId) {
-      setShowRtm(true)
-    } else {
-      doSell({})
-    }
+    doSell({})
   }
 
   const doSell = (opts) => {
     sellPlayer.mutate({ sessionId: session.id, ...opts })
-    setShowRtm(false)
     setCustomBids({})
   }
 
@@ -632,33 +581,33 @@ function LiveAuctionScreen({ session, pool = [], sales = [], teams = [], retenti
             {timerActive && (
               <div className={cn("auction-timer", timeLeft <= 5 && "red")}>⏱ {timeLeft}s</div>
             )}
+            <CallBanner callBanner={callBanner} />
             {goingText && <p className="text-center text-sm text-amber-400 font-semibold mb-3">{goingText}</p>}
 
             <div className="mt-2 mb-4">
               {teams.map(t => {
-                const minBid = session.currentBid + 5
-                const canQuickBid = t.budget >= minBid
                 const isLeading = session.currentBidderTeamId === t.id
                 return (
                   <div key={t.id} className={cn("bid-row", isLeading && "bid-row-war")}>
                     <div className="bid-row-header">
-                      <span className="bid-captain-name">{t.name}</span>
+                      <span className="bid-captain-name">{t.name} <span className="text-slate-500 text-xs font-normal">₹{t.budget}</span></span>
                     </div>
                     <div className="bid-row-controls">
-                      <button className="bid-plus" disabled={!canQuickBid}
-                        onClick={() => {
-                          // Read the TRUE latest price from the live cache
-                          // right now, not the value this row was rendered
-                          // with — closing over a render-time value meant
-                          // two rapid clicks (even on the same button)
-                          // could both compute the same stale "+₹5" amount.
+                      {[1, 5, 10].map(raise => {
+                        const freshBid = () => {
                           const live = qc.getQueryData(["auction-current"])
-                          const freshMinBid = (live?.session?.currentBid ?? session.currentBid) + 5
-                          enqueueBid(t.id, freshMinBid)
-                        }}>
-                        (₹{t.budget}) ➕ ₹5
-                      </button>
-                      <input type="number" className="bid-input" placeholder={`Min ₹${minBid}`}
+                          return (live?.session?.currentBid ?? session.currentBid) + raise
+                        }
+                        const previewBid = session.currentBid + raise
+                        const canBid = t.budget >= previewBid
+                        return (
+                          <button key={raise} className="bid-plus" disabled={!canBid}
+                            onClick={() => enqueueBid(t.id, freshBid())}>
+                            ➕{raise}
+                          </button>
+                        )
+                      })}
+                      <input type="number" className="bid-input" placeholder={`Min ₹${session.currentBid + 1}`}
                         value={customBids[t.id] || ""}
                         onChange={e => setCustomBids(c => ({ ...c, [t.id]: e.target.value }))} />
                       <button className="bid-set"
@@ -736,25 +685,6 @@ function LiveAuctionScreen({ session, pool = [], sales = [], teams = [], retenti
         )}
       </div>
 
-      {showRtm && currentPoolEntry && (
-        <RtmModal
-          player={session.currentPlayerName}
-          currentBidderName={session.currentBidderTeamName}
-          currentBid={session.currentBid}
-          prevTeamName={teamNameById[currentPoolEntry.prevTeamId]}
-          rtmUsedCount={sales.filter(s => s.rtmTeamId === currentPoolEntry.prevTeamId).length}
-          onClose={() => setShowRtm(false)}
-          onResolve={(decision) => {
-            if (!decision.rtmUsed) { doSell({}); return }
-            if (decision.prevTeamWins) {
-              doSell({ overrideTeamId: currentPoolEntry.prevTeamId, overridePrice: decision.finalBid, rtmUsed: true, rtmTeamId: currentPoolEntry.prevTeamId })
-            } else {
-              doSell({ overrideTeamId: session.currentBidderTeamId, overridePrice: decision.finalBid, rtmUsed: true, rtmTeamId: currentPoolEntry.prevTeamId })
-            }
-          }}
-        />
-      )}
-
       {/* Recent sales */}
       <div className="card p-4">
         <p className="text-sm font-semibold text-white mb-2">Recent sales</p>
@@ -762,7 +692,7 @@ function LiveAuctionScreen({ session, pool = [], sales = [], teams = [], retenti
           {sales.slice(0, 15).map(s => (
             <div key={s.id} className="flex items-center justify-between text-sm">
               <span className="text-slate-300">{s.playerName} → {s.teamName}</span>
-              <span className="text-gold font-mono">₹{s.price}{s.rtmUsed && <span className="text-xs text-purple-400 ml-1">RTM</span>}</span>
+              <span className="text-gold font-mono">₹{s.price}</span>
             </div>
           ))}
         </div>

@@ -54,8 +54,8 @@ function MatchRow({ match, totalRounds, tournamentId, allPlayers, onSaved }) {
   async function handleSave(isWalkover = false, walkoverGiverId = null) {
     let p1Score = s1, p2Score = s2
     if (isWalkover && walkoverGiverId) {
-      p1Score = walkoverGiverId === match.player1_id ? 0 : 3
-      p2Score = walkoverGiverId === match.player1_id ? 3 : 0
+      p1Score = walkoverGiverId === match.player1_id ? 0 : 2
+      p2Score = walkoverGiverId === match.player1_id ? 2 : 0
     } else {
       if (!canSave) return
     }

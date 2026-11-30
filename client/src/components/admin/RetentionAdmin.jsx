@@ -7,17 +7,6 @@ import { cn } from "../../lib/utils"
 // ── helpers ───────────────────────────────────────────────────────────────────
 const GRADE_COLORS = { S: "#f59e0b", "A+": "#a78bfa", A: "#60a5fa", B: "#34d399", C: "#94a3b8" }
 
-function usePlayers(teamId) {
-  return useQuery({
-    queryKey: ["players-team", teamId],
-    queryFn: async () => {
-      const res = await api.get(`/players?teamId=${teamId}`)
-      return res.data || []
-    },
-    enabled: !!teamId,
-  })
-}
-
 function useAllPlayers() {
   return useQuery({
     queryKey: ["players-all"],
@@ -30,43 +19,39 @@ function useAllPlayers() {
 
 // ── TeamCard (per-team configuration) ────────────────────────────────────────
 function TeamCard({ team, config, onChange, allTeams }) {
-  const { data: players = [] }    = usePlayers(team.id)
   const { data: allPlayers = [] } = useAllPlayers()
   const [playerDropdown, setPlayerDropdown] = useState(false)
+  const [playerSearch, setPlayerSearch] = useState("")
   const [captainDropdown, setCaptainDropdown] = useState(false)
   const [captainSearch, setCaptainSearch] = useState("")
 
   const purse       = config.purse ?? ""
   const captain     = config.captain ?? null   // { id, name, grade }
-  const retentions  = config.retentions ?? []  // [{ player, priceType }]
+  const retentions  = config.retentions ?? []  // [{ player, price }]
 
-  const totalSpent    = retentions.reduce((s, r) => {
-    const price = r.priceType === "base" ? (r.player.baseValue ?? 0) : (r.player.auctionPrice ?? 0)
-    return s + price
-  }, 0)
+  const totalSpent    = retentions.reduce((s, r) => s + (Number(r.price) || 0), 0)
   const remaining = purse !== "" ? Math.max(0, Number(purse) - totalSpent) : null
 
   function addRetention(player) {
     if (retentions.find(r => r.player.id === player.id)) return
-    onChange({ retentions: [...retentions, { player, priceType: "auction" }] })
+    onChange({ retentions: [...retentions, { player, price: "" }] })
     setPlayerDropdown(false)
+    setPlayerSearch("")
   }
 
   function removeRetention(playerId) {
     onChange({ retentions: retentions.filter(r => r.player.id !== playerId) })
   }
 
-  function togglePriceType(playerId) {
+  function setRetentionPrice(playerId, price) {
     onChange({
       retentions: retentions.map(r =>
-        r.player.id === playerId
-          ? { ...r, priceType: r.priceType === "auction" ? "base" : "auction" }
-          : r
+        r.player.id === playerId ? { ...r, price } : r
       )
     })
   }
 
-  const availablePlayers = players.filter(p => !retentions.find(r => r.player.id === p.id))
+  const availablePlayers = allPlayers.filter(p => !retentions.find(r => r.player.id === p.id))
 
   return (
     <div className="card p-4 space-y-3">
@@ -152,46 +137,63 @@ function TeamCard({ team, config, onChange, allTeams }) {
       <div>
         <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Retained Players</label>
         <div className="mt-1 space-y-1.5">
-          {retentions.map(r => {
-            const price = r.priceType === "base" ? (r.player.baseValue ?? 0) : (r.player.auctionPrice ?? 0)
-            return (
-              <div key={r.player.id} className="flex items-center gap-2 bg-pitch-800 border border-surface-border rounded-lg px-2.5 py-1.5">
-                <span style={{ color: GRADE_COLORS[r.player.grade] }} className="text-xs font-bold w-5 flex-shrink-0">{r.player.grade}</span>
-                <span className="text-sm text-white flex-1 truncate">{r.player.name}</span>
-                <button
-                  onClick={() => togglePriceType(r.player.id)}
-                  className={cn("text-xs font-semibold px-2 py-0.5 rounded border transition-colors flex-shrink-0",
-                    r.priceType === "auction"
-                      ? "text-orange-400 border-orange-400/30 bg-orange-400/10"
-                      : "text-cyan-400 border-cyan-400/30 bg-cyan-400/10"
-                  )}>
-                  {r.priceType === "auction" ? `₹${price} A` : `₹${price} B`}
-                </button>
-                <button onClick={() => removeRetention(r.player.id)} className="text-slate-600 hover:text-rose-400 transition-colors flex-shrink-0">
-                  <X className="w-3.5 h-3.5" />
-                </button>
+          {retentions.map(r => (
+            <div key={r.player.id} className="flex items-center gap-2 bg-pitch-800 border border-surface-border rounded-lg px-2.5 py-1.5">
+              <span style={{ color: GRADE_COLORS[r.player.grade] }} className="text-xs font-bold w-5 flex-shrink-0">{r.player.grade}</span>
+              <span className="text-sm text-white flex-1 truncate">{r.player.name}</span>
+              <div className="relative flex-shrink-0">
+                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500 text-xs">₹</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={r.price}
+                  onChange={e => setRetentionPrice(r.player.id, e.target.value)}
+                  placeholder="Price"
+                  className="w-20 pl-5 pr-2 py-0.5 bg-pitch-900 border border-surface-border rounded text-xs text-orange-300 font-mono focus:outline-none focus:border-accent"
+                />
               </div>
-            )
-          })}
-          {/* Add player dropdown */}
+              <button onClick={() => removeRetention(r.player.id)} className="text-slate-600 hover:text-rose-400 transition-colors flex-shrink-0">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          {/* Add player dropdown — shows ALL players with search */}
           <div className="relative">
             <button
-              onClick={() => setPlayerDropdown(v => !v)}
-              disabled={availablePlayers.length === 0}
-              className="flex items-center gap-1.5 text-xs text-accent border border-accent/25 rounded-lg px-2.5 py-1.5 hover:bg-accent/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+              onClick={() => { setPlayerDropdown(v => !v); setPlayerSearch("") }}
+              className="flex items-center gap-1.5 text-xs text-accent border border-accent/25 rounded-lg px-2.5 py-1.5 hover:bg-accent/10 transition-colors">
               <Plus className="w-3 h-3" />
               Add player
             </button>
             {playerDropdown && (
-              <div className="absolute z-20 mt-1 w-56 bg-pitch-800 border border-surface-border rounded-xl shadow-xl max-h-48 overflow-y-auto">
-                {availablePlayers.map(p => (
-                  <button key={p.id}
-                    onClick={() => addRetention(p)}
-                    className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-white/5 transition-colors">
-                    <span style={{ color: GRADE_COLORS[p.grade] }} className="text-xs font-bold w-5">{p.grade}</span>
-                    <span className="text-white">{p.name}</span>
-                  </button>
-                ))}
+              <div className="absolute z-20 mt-1 w-64 bg-pitch-800 border border-surface-border rounded-xl shadow-xl">
+                <div className="p-2 border-b border-surface-border">
+                  <input
+                    autoFocus
+                    type="text"
+                    placeholder="Search player…"
+                    value={playerSearch}
+                    onChange={e => setPlayerSearch(e.target.value)}
+                    className="w-full bg-pitch-900 border border-surface-border rounded-lg px-3 py-1.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div className="max-h-48 overflow-y-auto">
+                  {availablePlayers
+                    .filter(p => !playerSearch || p.name.toLowerCase().includes(playerSearch.toLowerCase()))
+                    .map(p => (
+                      <button key={p.id}
+                        onClick={() => addRetention(p)}
+                        className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-white/5 transition-colors">
+                        <span style={{ color: GRADE_COLORS[p.grade] }} className="text-xs font-bold w-5">{p.grade}</span>
+                        <span className="text-white">{p.name}</span>
+                        {p.teamName && <span className="text-slate-500 text-xs ml-auto truncate">{p.teamName}</span>}
+                      </button>
+                    ))
+                  }
+                  {availablePlayers.filter(p => !playerSearch || p.name.toLowerCase().includes(playerSearch.toLowerCase())).length === 0 && (
+                    <p className="text-xs text-slate-600 px-3 py-3 text-center">No players found</p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -319,10 +321,7 @@ async function generateRetentionImage(teams, configs) {
       const retentions = cfg.retentions || []
       const captain    = cfg.captain
       const purse      = Number(cfg.purse) || 0
-      const totalSpent = retentions.reduce((s, ret) => {
-        const price = ret.priceType === "base" ? (ret.player.baseValue ?? 0) : (ret.player.auctionPrice ?? 0)
-        return s + price
-      }, 0)
+      const totalSpent = retentions.reduce((s, ret) => s + (Number(ret.price) || 0), 0)
       const remaining = purse > 0 ? Math.max(0, purse - totalSpent) : null
 
       const cardX = SIDE + c * (CARD_W + GAP)
@@ -431,9 +430,9 @@ async function generateRetentionImage(teams, configs) {
         contentY += 10
 
         retentions.forEach((ret, ri) => {
-          const price     = ret.priceType === "base" ? (ret.player.baseValue ?? 0) : (ret.player.auctionPrice ?? 0)
-          const rowBg     = ri % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent"
-          ctx.fillStyle   = rowBg
+          const price   = Number(ret.price) || 0
+          const rowBg   = ri % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent"
+          ctx.fillStyle = rowBg
           ctx.fillRect(cardX + CARD_PAD - 4, contentY - 10, CARD_W - CARD_PAD * 2 + 8, ROW_H - 4)
 
           ctx.fillStyle = "#475569"
@@ -445,7 +444,7 @@ async function generateRetentionImage(teams, configs) {
           ctx.font      = "13px sans-serif"
           ctx.fillText(ret.player.name, cardX + CARD_PAD + 20, contentY + 8, CARD_W - CARD_PAD * 2 - 80)
 
-          ctx.fillStyle = ret.priceType === "base" ? "#22d3ee" : "#f97316"
+          ctx.fillStyle = "#f97316"
           ctx.font      = "bold 12px monospace"
           ctx.textAlign = "right"
           ctx.fillText(`₹${price}`, cardX + CARD_W - CARD_PAD, contentY + 8)

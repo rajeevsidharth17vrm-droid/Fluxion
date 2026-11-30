@@ -6,7 +6,6 @@ function PurchaseChip({ player }) {
   return (
     <span className="team-player-tag">
       <span className="team-player-tag-name">{player.playerName}</span>
-      {player.rtmUsed && <span className="team-player-tag-rtm" title="Right to Match">RTM</span>}
     </span>
   )
 }
