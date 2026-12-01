@@ -42,7 +42,7 @@ router.get("/", async (req, res, next) => {
         pf."trophy9Count", pf."trophy10Count", pf."trophy11Count", pf."trophy12Count", pf."trophy13Count",
         pf."isCaptain", pf."gradeFloor", pf."gradeCeiling",
         pf.team, pf."teamId", pf."teamLogo",
-        pf."avatarId", pf."avatarUrl", pf."avatarBgUrl",
+        pf."avatarId", pf."avatarUrl", pf."avatarBgUrl", pf."imageUrl",
         p.next_team_id AS "nextTeamId",
         nt.name AS "nextTeamName",
         p.base_value AS "baseValue"

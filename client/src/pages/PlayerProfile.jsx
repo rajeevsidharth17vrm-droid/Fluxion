@@ -6,6 +6,7 @@ import Loading from "../components/common/Loading"
 import AvatarPicker from "../components/player/AvatarPicker"
 import ImageUpload from "../components/admin/ImageUpload"
 import { usePlayer, usePlayerPerformanceZones } from "../lib/queries"
+import { useQueryClient } from "@tanstack/react-query"
 import { useTeamColor, readableTeamColor } from "../lib/teamColor"
 import { getAvatarById } from "../lib/avatars"
 import { cn } from "../lib/utils"
@@ -39,6 +40,7 @@ const FormDot = ({ result }) => {
 
 
 function PlayerSquadCard({ player, canUpload }) {
+  const qc = useQueryClient()
   const cachedImage = useCachedImage(player.imageUrl)
 
   return (
@@ -86,7 +88,10 @@ function PlayerSquadCard({ player, canUpload }) {
           <div className="mt-4 pt-4 border-t border-surface-border flex flex-col items-center">
             <ImageUpload
               player={{ id: player.id, imageUrl: player.imageUrl || null }}
-              onSuccess={() => {}}
+              onSuccess={() => {
+                qc.invalidateQueries({ queryKey: ["players", String(player.id)] })
+                qc.invalidateQueries({ queryKey: ["players"] })
+              }}
             />
           </div>
         )}

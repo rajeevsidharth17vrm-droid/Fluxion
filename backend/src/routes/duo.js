@@ -113,7 +113,8 @@ const router = Router()
         t.logo_url       AS "teamLogo",
         p.avatar_id      AS "avatarId",
         p.avatar_url     AS "avatarUrl",
-        p.avatar_bg_url  AS "avatarBgUrl"
+        p.avatar_bg_url  AS "avatarBgUrl",
+        p.image_url      AS "imageUrl"
       FROM players p
       LEFT JOIN teams t ON p.team_id = t.id
     `)

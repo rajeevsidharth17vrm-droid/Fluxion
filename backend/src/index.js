@@ -163,12 +163,71 @@ try {
   `)
 } catch (e) { console.error("[tournament_history] migration:", e.message) }
 
+// ── Revolution tournament tables ──────────────────────────────────────────────
+try {
+  await query(`
+    CREATE TABLE IF NOT EXISTS revolution_tournaments (
+      id           SERIAL PRIMARY KEY,
+      name         TEXT NOT NULL,
+      status       TEXT NOT NULL DEFAULT 'setup',
+      total_rounds INT,
+      player_count INT,
+      created_at   TIMESTAMPTZ DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS revolution_players (
+      id            SERIAL PRIMARY KEY,
+      tournament_id INT NOT NULL REFERENCES revolution_tournaments(id) ON DELETE CASCADE,
+      player_id     INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      seed          INT,
+      UNIQUE(tournament_id, player_id)
+    )
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS revolution_matches (
+      id               SERIAL PRIMARY KEY,
+      tournament_id    INT NOT NULL REFERENCES revolution_tournaments(id) ON DELETE CASCADE,
+      round            INT NOT NULL,
+      match_order      INT NOT NULL,
+      player1_id       INT REFERENCES players(id),
+      player2_id       INT REFERENCES players(id),
+      winner_id        INT REFERENCES players(id),
+      status           TEXT NOT NULL DEFAULT 'pending',
+      player1_score    INT,
+      player2_score    INT,
+      match_record_id  INT REFERENCES match_records(id),
+      is_walkover      BOOLEAN DEFAULT FALSE
+    )
+  `)
+  await query(`CREATE INDEX IF NOT EXISTS idx_rev_matches_tourn ON revolution_matches(tournament_id)`)
+  await query(`CREATE INDEX IF NOT EXISTS idx_rev_players_tourn ON revolution_players(tournament_id)`)
+} catch (e) { console.error("[revolution-tables] migration:", e.message) }
+
 // ── Missing column migrations ─────────────────────────────────────────────────
 try {
   await query(`ALTER TABLE revolution_matches ADD COLUMN IF NOT EXISTS is_walkover BOOLEAN DEFAULT FALSE`)
+  await query(`ALTER TABLE revolution_matches ADD COLUMN IF NOT EXISTS match_order INT`)
   await query(`ALTER TABLE match_records ADD COLUMN IF NOT EXISTS is_walkover BOOLEAN DEFAULT FALSE`)
   await query(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS championship_pts INT DEFAULT 0`)
+  await query(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS revolution_pts INT DEFAULT 0`)
+  await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS rejection_reason TEXT`)
+  await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS team_resolved_at TIMESTAMPTZ`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_to INT`)
+  await query(`ALTER TABLE ucl_fixtures ADD COLUMN IF NOT EXISTS is_walkover BOOLEAN DEFAULT FALSE`)
+  await query(`ALTER TABLE weekly_tournament_matches ADD COLUMN IF NOT EXISTS match_order INT`)
 } catch (e) { console.error("[missing columns] migration:", e.message) }
+
+// ── Status constraint fixes ───────────────────────────────────────────────────
+try {
+  await query(`ALTER TABLE revolution_tournaments DROP CONSTRAINT IF EXISTS revolution_tournaments_status_check`)
+  await query(`ALTER TABLE revolution_tournaments ADD CONSTRAINT revolution_tournaments_status_check CHECK (status IN ('setup', 'draw', 'active', 'completed', 'cancelled'))`)
+} catch (e) { console.error("[revolution-constraint] migration:", e.message) }
+
+try {
+  await query(`ALTER TABLE weekly_tournaments DROP CONSTRAINT IF EXISTS weekly_tournaments_status_check`)
+  await query(`ALTER TABLE weekly_tournaments ADD CONSTRAINT weekly_tournaments_status_check CHECK (status IN ('setup', 'draw', 'active', 'completed', 'cancelled'))`)
+} catch (e) { console.error("[weekly-constraint] migration:", e.message) }
 
 // ── Season Summary tables ─────────────────────────────────────────────────────
 try {
