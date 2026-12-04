@@ -213,7 +213,13 @@ try {
   await query(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS revolution_pts INT DEFAULT 0`)
   await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS rejection_reason TEXT`)
   await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS team_resolved_at TIMESTAMPTZ`)
-  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_to INT`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_to TEXT`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_from TEXT`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS is_thunder BOOLEAN DEFAULT FALSE`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS reveal_total_index INT DEFAULT 0`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_reveal_count INT DEFAULT 0`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS last_thunder_reveal_index INT DEFAULT 0`)
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS has_entered BOOLEAN DEFAULT FALSE`)
   await query(`ALTER TABLE ucl_fixtures ADD COLUMN IF NOT EXISTS is_walkover BOOLEAN DEFAULT FALSE`)
   await query(`ALTER TABLE weekly_tournament_matches ADD COLUMN IF NOT EXISTS match_order INT`)
 } catch (e) { console.error("[missing columns] migration:", e.message) }
@@ -228,6 +234,16 @@ try {
   await query(`ALTER TABLE weekly_tournaments DROP CONSTRAINT IF EXISTS weekly_tournaments_status_check`)
   await query(`ALTER TABLE weekly_tournaments ADD CONSTRAINT weekly_tournaments_status_check CHECK (status IN ('setup', 'draw', 'active', 'completed', 'cancelled'))`)
 } catch (e) { console.error("[weekly-constraint] migration:", e.message) }
+
+try {
+  await query(`ALTER TABLE revolution_matches DROP CONSTRAINT IF EXISTS revolution_matches_status_check`)
+  await query(`ALTER TABLE revolution_matches ADD CONSTRAINT revolution_matches_status_check CHECK (status IN ('pending', 'active', 'completed', 'cancelled', 'walkover', 'bye'))`)
+} catch (e) { console.error("[revolution-matches-constraint] migration:", e.message) }
+
+try {
+  await query(`ALTER TABLE weekly_tournament_matches DROP CONSTRAINT IF EXISTS weekly_tournament_matches_status_check`)
+  await query(`ALTER TABLE weekly_tournament_matches ADD CONSTRAINT weekly_tournament_matches_status_check CHECK (status IN ('pending', 'active', 'completed', 'cancelled', 'walkover', 'bye'))`)
+} catch (e) { console.error("[weekly-matches-constraint] migration:", e.message) }
 
 // ── Season Summary tables ─────────────────────────────────────────────────────
 try {
