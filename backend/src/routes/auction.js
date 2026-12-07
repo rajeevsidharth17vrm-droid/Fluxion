@@ -40,6 +40,7 @@ async function getFullAuctionState() {
     LEFT JOIN players p ON s.current_player_id = p.id
     LEFT JOIN auction_pool ap ON ap.session_id = s.id AND ap.player_id = s.current_player_id
     LEFT JOIN teams t ON s.current_bidder_team_id = t.id
+    WHERE s.status != 'completed'
     ORDER BY s.id DESC LIMIT 1
   `)
   const session = sessionRes.rows[0]
@@ -382,6 +383,11 @@ router.post("/next-player", authenticate, adminOnly, async (req, res, next) => {
     const session = sessionRes.rows[0]
     const newRevealIndex = session.reveal_total_index + 1
 
+    // Use the player's auction_price as base bid; fall back to global STARTING_BID
+    const playerRes = await query("SELECT auction_price FROM players WHERE id=$1", [playerId])
+    const playerAuctionPrice = playerRes.rows[0]?.auction_price
+    const startingBid = (playerAuctionPrice && playerAuctionPrice > 0) ? playerAuctionPrice : STARTING_BID
+
     const cardType = poolEntry.card_type
     const canThunder = cardType === "gold" || cardType === "purple"
     const isThunder =
@@ -406,7 +412,7 @@ router.post("/next-player", authenticate, adminOnly, async (req, res, next) => {
          is_thunder=$5, thunder_from=$6, thunder_to=$7,
          timer_started_at = NULL
       , version = version + 1 WHERE id=$8`,
-      [playerId, STARTING_BID, newRevealIndex, isThunder ? 1 : 0, isThunder, thunderFrom, thunderTo, sessionId]
+      [playerId, startingBid, newRevealIndex, isThunder ? 1 : 0, isThunder, thunderFrom, thunderTo, sessionId]
     )
     res.json({ success: true, playerId })
     broadcastAuctionUpdate(getFullAuctionState)
