@@ -266,7 +266,7 @@ const GoldenBootCard = forwardRef(function GoldenBootCard({ scorers }, ref) {
         borderTop: "2px solid #78350f44",
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
-        <p style={{ margin: 0, fontSize: 11, color: "#334155" }}>tamilefootballers.com</p>
+        <p style={{ margin: 0, fontSize: 11, color: "#334155" }}>fluxionarena.com</p>
         <div style={{ display: "flex", gap: 6 }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#f59e0b" }} />
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#94a3b8" }} />

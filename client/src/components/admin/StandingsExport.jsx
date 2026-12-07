@@ -272,7 +272,7 @@ const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
         borderTop: "2px solid #1e3a5f",
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
-        <p style={{ margin: 0, fontSize: 11, color: "#334155" }}>tamilefootballers.com</p>
+        <p style={{ margin: 0, fontSize: 11, color: "#334155" }}>fluxionarena.com</p>
         <div style={{ display: "flex", gap: 6 }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#34d399" }} />
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#60a5fa" }} />

@@ -454,7 +454,7 @@ const BracketRoundCard = forwardRef(function BracketRoundCard({ tournamentName, 
         })}
       </div>
       <div style={{ background: "#080d18", padding: "10px 24px", borderTop: "1px solid #1e293b", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <p style={{ margin: 0, fontSize: 10, color: "#334155" }}>tamilefootballers.com</p>
+        <p style={{ margin: 0, fontSize: 10, color: "#334155" }}>fluxionarena.com</p>
         <div style={{ display: "flex", gap: 5 }}>
           <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#34d399" }} />
           <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#60a5fa" }} />
