@@ -145,7 +145,7 @@ router.post("/start", authenticate, adminOnly, async (req, res, next) => {
     const season = await getCurrentSeason()
     const result = await query(
       "INSERT INTO auction_sessions (season_number, status, budget_per_team, team_ids) VALUES ($1, 'retention', $2, $3) RETURNING id",
-      [season, budgetPerTeam, teamIds ? JSON.stringify(teamIds) : null]
+      [season, budgetPerTeam, teamIds ?? null]
     )
     res.json({ sessionId: result.rows[0].id })
     broadcastAuctionUpdate(getFullAuctionState)
@@ -744,7 +744,7 @@ router.patch("/:sessionId/team-ids", authenticate, adminOnly, async (req, res, n
     }).parse(req.body)
     await query(
       "UPDATE auction_sessions SET team_ids = $1 WHERE id = $2",
-      [JSON.stringify(teamIds), req.params.sessionId]
+      [teamIds, req.params.sessionId]
     )
     res.json({ success: true })
     broadcastAuctionUpdate(getFullAuctionState)
