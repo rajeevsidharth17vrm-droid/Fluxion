@@ -276,11 +276,10 @@ function RetentionScreen({ session, teams, allPlayers, retentions = [], pool = [
                   className="flex-1 bg-pitch-800 border border-surface-border rounded-lg px-2 py-1.5 text-sm text-white">
                   <option value="">Select player…</option>
                   {allPlayers.filter(p =>
-                    !retainedIds.has(p.id) && !pooledIds.has(p.id) &&
-                    (p.teamId === team.id || (team.predecessorTeamId != null && p.teamId === team.predecessorTeamId))
+                    !retainedIds.has(p.id) && !pooledIds.has(p.id)
                   ).map(p => (
                     <option key={p.id} value={p.id}>
-                      {p.name}{p.teamId !== team.id ? " [Predecessor]" : ""}
+                      {p.name}{p.teamId && p.teamId !== team.id ? ` [${p.teamName || "Other team"}]` : ""}
                     </option>
                   ))}
                 </select>

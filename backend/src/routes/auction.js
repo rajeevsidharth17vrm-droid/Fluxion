@@ -157,9 +157,10 @@ router.post("/start", authenticate, adminOnly, async (req, res, next) => {
 // Max 2 per team, enforced here.
 router.post("/retain", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { sessionId, teamId, playerId } = z.object({
+    const { sessionId, teamId, playerId, price: submittedPrice } = z.object({
       sessionId: z.number().int(), teamId: z.number().int(),
       playerId: z.number().int(),
+      price: z.number().int().min(0).optional(),
     }).parse(req.body)
 
     const countRes = await query("SELECT COUNT(*) FROM auction_retentions WHERE session_id=$1 AND team_id=$2", [sessionId, teamId])
@@ -167,22 +168,12 @@ router.post("/retain", authenticate, adminOnly, async (req, res, next) => {
       return res.status(400).json({ error: "This team has already retained the maximum of 2 players." })
     }
 
-    // Auto-calculate retention price = MAX(base_value, auction_price, market_value)
     const playerRes = await query("SELECT auction_price, market_value, base_value, team_id FROM players WHERE id=$1", [playerId])
     const p = playerRes.rows[0]
 
-    // Validate: player must belong to this team OR to this team's predecessor
-    if (p?.team_id && p.team_id !== teamId) {
-      const predCheck = await query(
-        "SELECT 1 FROM teams WHERE id=$1 AND predecessor_team_id=$2",
-        [teamId, p.team_id]
-      )
-      if (predCheck.rows.length === 0) {
-        return res.status(400).json({ error: "This player does not belong to your team or your predecessor team." })
-      }
-    }
-
-    const price = Math.max(p?.base_value || 0, p?.auction_price || 0, p?.market_value || 0)
+    // Use admin-submitted price; fall back to MAX(base_value, auction_price, market_value)
+    const autoPrice = Math.max(p?.base_value || 0, p?.auction_price || 0, p?.market_value || 0)
+    const price = (submittedPrice !== undefined && submittedPrice > 0) ? submittedPrice : autoPrice
 
     await query(
       "INSERT INTO auction_retentions (session_id, team_id, player_id, price) VALUES ($1,$2,$3,$4)",
