@@ -207,9 +207,8 @@ router.patch("/fixtures/:id", authenticate, adminOnly, async (req, res, next) =>
     }).parse(req.body)
 
     const fixRes = await query(`
-      SELECT f.*, g.season_number
+      SELECT f.*
       FROM ucl_fixtures f
-      JOIN ucl_groups g ON f.group_id = g.id
       WHERE f.id = $1
     `, [req.params.id])
     const fix = fixRes.rows[0]

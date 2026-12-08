@@ -343,12 +343,6 @@ export default function AdminTeamsTab() {
   return (
     <div className="space-y-6">
 
-      {/* Common budget setter */}
-      <div>
-        <p className="section-label mb-3">Common Budget</p>
-        <BulkBudgetCard />
-      </div>
-
       {/* Per-team trophy management */}
       <div>
         <p className="section-label mb-3">Teams — Trophy Management</p>

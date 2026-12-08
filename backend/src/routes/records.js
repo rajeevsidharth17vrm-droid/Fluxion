@@ -273,11 +273,12 @@ router.patch("/team/:id", authenticate, async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
-// DELETE /api/records/team/:id — team owner deletes a result they logged
-// themselves. Same ownership check as the edit endpoint above.
+// DELETE /api/records/team/:id — team owner OR admin deletes a logged result
 router.delete("/team/:id", authenticate, async (req, res, next) => {
   try {
-    if (!req.user.teamId) {
+    // Admins can delete any record; team owners can only delete their own team's records
+    const isAdmin = req.user.role === "admin"
+    if (!isAdmin && !req.user.teamId) {
       return res.status(403).json({ error: "No team associated with your account" })
     }
 
@@ -291,7 +292,7 @@ router.delete("/team/:id", authenticate, async (req, res, next) => {
     `, [req.params.id])
     const record = existing.rows[0]
     if (!record) return res.status(404).json({ error: "Record not found" })
-    if (record.player_team_id !== req.user.teamId) {
+    if (!isAdmin && record.player_team_id !== req.user.teamId) {
       return res.status(403).json({ error: "You can only delete your own team's logged results" })
     }
 
@@ -318,7 +319,7 @@ router.delete("/team/:id", authenticate, async (req, res, next) => {
 // POST /api/records — admin logs any result
 router.post("/", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { playerId, opponentId, result, matchType, playerScore, opponentScore, date } =
+    const { playerId, opponentId, result, matchType, playerScore, opponentScore, date, isWalkover } =
       createSchema.parse(req.body)
 
     if (playerId === opponentId) {
