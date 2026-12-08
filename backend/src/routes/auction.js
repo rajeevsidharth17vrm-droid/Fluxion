@@ -293,11 +293,10 @@ router.post("/build-pool", authenticate, adminOnly, async (req, res, next) => {
       return res.status(400).json({ error: "Add at least one player to the pool before starting." })
     }
 
-    // Players stay in their current team during the auction (team_id unchanged).
-    // next_team_id will be set when they are sold, and migrated to team_id
-    // when the admin starts the new season. Reset next_team_id and auction_price.
+    // Players are assigned to their new team_id immediately when sold in the auction.
+    // Reset auction_price for all pool players at the start.
     await query(
-      `UPDATE players SET next_team_id = NULL, auction_price = 0
+      `UPDATE players SET auction_price = 0
        WHERE id IN (SELECT player_id FROM auction_pool WHERE session_id = $1)`,
       [sessionId]
     )
@@ -540,7 +539,7 @@ router.post("/sell", authenticate, adminOnly, async (req, res, next) => {
       [sessionId, session.current_player_id, finalTeamId, finalPrice, session.round, rtmUsed, rtmUsed && rtmTeamId && finalTeamId === rtmTeamId ? rtmTeamId : null]
     )
     await query("UPDATE auction_pool SET status='sold' WHERE session_id=$1 AND player_id=$2", [sessionId, session.current_player_id])
-    await query("UPDATE players SET next_team_id=$1, auction_price=$2 WHERE id=$3", [finalTeamId, finalPrice, session.current_player_id])
+    await query("UPDATE players SET team_id=$1, auction_price=$2 WHERE id=$3", [finalTeamId, finalPrice, session.current_player_id])
     await query("UPDATE teams SET budget = budget - $1 WHERE id=$2", [finalPrice, finalTeamId])
     await query("UPDATE auction_sessions SET current_player_id=NULL, current_bid=NULL, current_bidder_team_id=NULL, version = version + 1 WHERE id=$1", [sessionId])
 
@@ -703,9 +702,15 @@ router.post("/undo-last-sale", authenticate, adminOnly, async (req, res, next) =
       )
       res.json({ success: true, restoredAsCurrent: true, undidSkip: true })
     } else {
-      // Undo a sale — refund budget, remove from sales, restore to current
+      // Undo a sale — refund budget, remove from sales, restore to current.
+      // Restore player's team_id to their pre-auction team (stored in auction_pool.prev_team_id).
       await query("UPDATE teams SET budget = budget + $1 WHERE id=$2", [lastSale.price, lastSale.team_id])
-      await query("UPDATE players SET next_team_id=NULL, auction_price=0 WHERE id=$1", [lastSale.player_id])
+      await query(
+        `UPDATE players SET team_id = ap.prev_team_id, auction_price = 0
+         FROM auction_pool ap
+         WHERE players.id = $1 AND ap.session_id = $2 AND ap.player_id = $1`,
+        [lastSale.player_id, sessionId]
+      )
       await query("UPDATE auction_pool SET status='pending' WHERE session_id=$1 AND player_id=$2", [sessionId, lastSale.player_id])
       await query("DELETE FROM auction_sales WHERE id=$1", [lastSale.id])
       await query("DELETE FROM auction_bid_log WHERE session_id=$1 AND player_id=$2", [sessionId, lastSale.player_id])
@@ -764,7 +769,13 @@ router.delete("/:sessionId", authenticate, adminOnly, async (req, res, next) => 
       const salesRes = await query("SELECT * FROM auction_sales WHERE session_id=$1", [req.params.sessionId])
       for (const sale of salesRes.rows) {
         await query("UPDATE teams SET budget = budget + $1 WHERE id=$2", [sale.price, sale.team_id])
-        await query("UPDATE players SET next_team_id=NULL, auction_price=0 WHERE id=$1", [sale.player_id])
+        // Restore player's team_id to their pre-auction team (stored in auction_pool.prev_team_id)
+        await query(
+          `UPDATE players SET team_id = ap.prev_team_id, auction_price = 0
+           FROM auction_pool ap
+           WHERE players.id = $1 AND ap.session_id = $2 AND ap.player_id = $1`,
+          [sale.player_id, req.params.sessionId]
+        )
       }
     }
 
@@ -799,6 +810,24 @@ router.post("/leave", authenticate, adminOnly, async (req, res, next) => {
     await query("UPDATE auction_sessions SET has_entered=false, version = version + 1 WHERE id=$1", [sessionId])
     res.json({ success: true })
     broadcastAuctionUpdate(getFullAuctionState)
+  } catch (err) { next(err) }
+})
+
+// POST /api/auction/migrate-team-ids — ONE-TIME migration endpoint.
+// Moves any players still sitting in next_team_id (from a completed auction
+// run before the team_id-direct fix) into team_id immediately, then clears
+// next_team_id. Safe to call more than once — subsequent calls are a no-op.
+router.post("/migrate-team-ids", authenticate, adminOnly, async (req, res, next) => {
+  try {
+    const migrateRes = await query(
+      `UPDATE players SET team_id = next_team_id WHERE next_team_id IS NOT NULL`
+    )
+    const clearRes = await query(`UPDATE players SET next_team_id = NULL`)
+    res.json({
+      success: true,
+      playersUpdated: migrateRes.rowCount,
+      message: `Migrated ${migrateRes.rowCount} player(s) from next_team_id → team_id.`,
+    })
   } catch (err) { next(err) }
 })
 

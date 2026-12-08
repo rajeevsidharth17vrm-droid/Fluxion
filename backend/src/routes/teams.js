@@ -1151,9 +1151,10 @@ router.delete("/:id", authenticate, adminOnly, async (req, res, next) => {
 async function clearCurrentSeasonData(q) {
   await q(`UPDATE teams SET played = 0, won = 0, drawn = 0, lost = 0, gf = 0, ga = 0, score_points = 0, championship_pts = 0, revolution_pts = 0`)
 
-  // ── Migrate auction results: move next_team_id → team_id for all players ──
-  // Players sold in the auction have next_team_id set. On new season start,
-  // they officially move to their new team. Players not sold keep their team.
+  // ── Clear any stale next_team_id values ──
+  // As of the auction refactor, players are assigned to team_id directly when sold.
+  // next_team_id is no longer used for auction assignment, but we clear it here
+  // as a safety net for any legacy data that may still have it set.
   await q(`UPDATE players SET team_id = next_team_id WHERE next_team_id IS NOT NULL`)
   await q(`UPDATE players SET next_team_id = NULL`)
 
