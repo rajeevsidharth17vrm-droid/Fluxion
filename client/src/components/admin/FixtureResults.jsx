@@ -347,11 +347,11 @@ function FixtureCard({ fixture }) {
       return alert("Invalid scores — please enter valid numbers")
     }
     saveResult.mutate({
-      fixtureId:  fixture.id,
-      homeScore:  _hs,
-      awayScore:  _as,
-      homeGoals:  _hg,
-      awayGoals:  _ag,
+      id:        fixture.id,
+      homeScore: _hs,
+      awayScore: _as,
+      homeGoals: _hg,
+      awayGoals: _ag,
     }, {
       onSuccess: () => setSaved(true),
       onError:   (err) => alert(err.response?.data?.error || "Failed to save result"),

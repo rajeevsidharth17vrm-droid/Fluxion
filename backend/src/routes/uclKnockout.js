@@ -169,6 +169,22 @@ router.get("/", authenticate, adminOnly, async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
+// GET /api/ucl-knockout/group-standings-all — all groups' standings (for qualifier picker)
+// MUST be defined before /:id to avoid being caught as id="group-standings-all"
+router.get("/group-standings-all", async (req, res, next) => {
+  try {
+    const groups = await getGroupStandings()
+    // getGroupStandings returns array-of-arrays; reshape to what the frontend expects:
+    // [{ groupId, groupName, players: [{ rank, id, name, points, gd, gf }] }]
+    const shaped = groups.map(players => ({
+      groupId:   players[0]?.groupId,
+      groupName: players[0]?.groupName,
+      players:   players.map((p, i) => ({ ...p, rank: i + 1 })),
+    }))
+    res.json(shaped)
+  } catch (err) { next(err) }
+})
+
 // GET /api/ucl-knockout/:id — tournament detail
 router.get("/:id", async (req, res, next) => {
   try {
