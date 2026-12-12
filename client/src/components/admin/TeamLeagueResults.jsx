@@ -55,7 +55,7 @@ function AdminEntryRow({ entry, myPlayers, oppPlayers, onChange, onSubmit, submi
           </>
         )}
         {isWalkover && (
-          <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">0 – 2 (WO)</span>
+          <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">0 – 1 (WO)</span>
         )}
         <button onClick={onSubmit} disabled={!canSubmit || submitting}
           className={cn("px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex-shrink-0",
@@ -98,11 +98,11 @@ function LoggedAdminRow({ record: r, homePlayers, fixtureId, onChanged }) {
       let pScore, oScore
       if (isWO) {
         pScore = isHome
-          ? (editResult === "walkover_home" ? 0 : 2)
-          : (editResult === "walkover_home" ? 2 : 0)
+          ? (editResult === "walkover_home" ? 0 : 1)
+          : (editResult === "walkover_home" ? 1 : 0)
         oScore = isHome
-          ? (editResult === "walkover_home" ? 2 : 0)
-          : (editResult === "walkover_home" ? 0 : 2)
+          ? (editResult === "walkover_home" ? 1 : 0)
+          : (editResult === "walkover_home" ? 0 : 1)
       } else {
         pScore = isHome ? Number(editHome) : Number(editAway)
         oScore = isHome ? Number(editAway) : Number(editHome)
@@ -166,7 +166,7 @@ function LoggedAdminRow({ record: r, homePlayers, fixtureId, onChanged }) {
           )}
           {isEditWalkover && (
             <span className="text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-2 py-1 rounded flex-shrink-0">
-              {editResult === "walkover_home" ? "0 – 2" : "2 – 0"} (WO)
+              {editResult === "walkover_home" ? "0 – 1" : "1 – 0"} (WO)
             </span>
           )}
           <div className="flex gap-1 flex-shrink-0 ml-auto">
@@ -258,11 +258,11 @@ function FixtureCard({ fixture, allPlayers }) {
     setSubmitting(true)
     try {
       const isWalkover = entry.result === "walkover_home" || entry.result === "walkover_away"
-      // walkover_home = home player gave WO → home loses 0-3
-      // walkover_away = away player gave WO → away loses 0-3 (home wins)
+      // walkover_home = home player gave WO → home loses 0-1
+      // walkover_away = away player gave WO → away loses 0-1 (home wins)
       const result      = isWalkover ? (entry.result === "walkover_home" ? "loss" : "win") : entry.result
-      const playerScore = isWalkover ? (entry.result === "walkover_home" ? 0 : 2) : (Number(entry.playerScore) || 0)
-      const oppScore    = isWalkover ? (entry.result === "walkover_home" ? 2 : 0) : (Number(entry.oppScore) || 0)
+      const playerScore = isWalkover ? (entry.result === "walkover_home" ? 0 : 1) : (Number(entry.playerScore) || 0)
+      const oppScore    = isWalkover ? (entry.result === "walkover_home" ? 1 : 0) : (Number(entry.oppScore) || 0)
 
       await recordsApi.create({
         playerId:      Number(entry.myPlayerId),

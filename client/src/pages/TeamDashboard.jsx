@@ -9,7 +9,6 @@ import TeamFixtures from "../components/team/TeamFixtures"
 import Trades from "../components/team/Trades"
 import TeamSettings from "../components/team/TeamSettings"
 import FixtureMaker from "../components/team/FixtureMaker"
-import TeamResults from "../components/team/TeamResults"
 import SquadImageTab from "../components/team/SquadImageTab"
 import AuctionPlanner from "../components/team/auction/AuctionPlanner"
 import ReplacementModule from "../components/common/ReplacementModule"
@@ -24,7 +23,6 @@ const TABS = [
   { id: "squad",    label: "My squad",      icon: Users          },
   { id: "scouting",    label: "Scouting",      icon: Search         },
   { id: "fixtures",    label: "Fixtures",      icon: Calendar       },
-  { id: "results",     label: "Results",       icon: Trophy         },
   { id: "replacement", label: "Replacement",   icon: RefreshCw      },
   { id: "fixmaker",    label: "Fixture maker", icon: ClipboardList  },
   { id: "trades",      label: "Trades",        icon: ArrowLeftRight },
@@ -107,7 +105,28 @@ export default function TeamDashboard() {
 
         <TeamHeader team={myTeam} myPlayers={myPlayers} teamColor={teamColor} />
 
-        {/* Championship standing banner hidden */}
+        {/* Championship standing banner */}
+        {myChampionshipRank > 0 && (
+          <div
+            className="flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer hover:border-amber-400/40 transition-colors"
+            style={{ background: "rgba(251,191,36,0.05)", borderColor: "rgba(251,191,36,0.2)" }}
+            onClick={() => navigate("/championship")}
+          >
+            <div className="w-8 h-8 rounded-lg bg-amber-400/15 flex items-center justify-center flex-shrink-0">
+              <Trophy className="w-4 h-4 text-amber-400" />
+            </div>
+            <div className="flex-1">
+              <p className="text-xs text-amber-400 font-semibold">Team of Champions Standing</p>
+              <p className="text-sm text-white font-bold">
+                #{myChampionshipRank} of {championship.length} teams
+              </p>
+            </div>
+            <div className="text-right flex-shrink-0">
+              <p className="text-xl font-extrabold font-mono text-amber-400">{myChampionshipBdr}</p>
+              <p className="text-[10px] text-slate-500 uppercase tracking-wide">Team BDR</p>
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div
@@ -173,15 +192,6 @@ export default function TeamDashboard() {
           )}
           {activeTab === "fixtures" && (
             <TeamFixtures fixtures={fixtures} myTeamName={myTeamName} myTeamId={user?.teamId} />
-          )}
-          {activeTab === "results" && (
-            <TeamResults
-              fixtures={fixtures}
-              myPlayers={myPlayers}
-              allPlayers={allPlayers}
-              myTeamId={user?.teamId}
-              myTeam={myTeam}
-            />
           )}
           {activeTab === "replacement" && (
             <ReplacementModule

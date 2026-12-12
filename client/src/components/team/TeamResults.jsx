@@ -222,8 +222,8 @@ function FixtureResultCard({ fixture, myPlayers, allPlayers, myTeamId, myTeam })
     try {
       const isWalkover  = entry.result === "walkover" || entry.result === "walkover_opp"
       const result      = entry.result === "walkover" ? "loss" : entry.result === "walkover_opp" ? "win" : entry.result
-      const playerScore = entry.result === "walkover" ? 0 : entry.result === "walkover_opp" ? 3 : Number(entry.playerScore)
-      const oppScore    = entry.result === "walkover" ? 3 : entry.result === "walkover_opp" ? 0 : Number(entry.oppScore)
+      const playerScore = entry.result === "walkover" ? 0 : entry.result === "walkover_opp" ? 1 : Number(entry.playerScore)
+      const oppScore    = entry.result === "walkover" ? 1 : entry.result === "walkover_opp" ? 0 : Number(entry.oppScore)
 
       await logRecord.mutateAsync({
         playerId:      Number(entry.myPlayerId),
@@ -799,7 +799,7 @@ function EntryRow({ entry, myPlayers, oppPlayers, onChange, onSubmit, onRemove, 
             ? "text-xs text-emerald-400 bg-emerald-400/10 border border-emerald-400/25 px-3 py-1.5 rounded"
             : "text-xs text-orange-400 bg-orange-400/10 border border-orange-400/25 px-3 py-1.5 rounded"
           }>
-            {entry.result === "walkover_opp" ? "3 – 0 (WO)" : "0 – 3 (WO)"}
+            {entry.result === "walkover_opp" ? "1 – 0 (WO)" : "0 – 1 (WO)"}
           </span>
         </div>
       )}

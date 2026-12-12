@@ -347,11 +347,11 @@ function FixtureCard({ fixture }) {
       return alert("Invalid scores — please enter valid numbers")
     }
     saveResult.mutate({
-      id:        fixture.id,
-      homeScore: _hs,
-      awayScore: _as,
-      homeGoals: _hg,
-      awayGoals: _ag,
+      fixtureId:  fixture.id,
+      homeScore:  _hs,
+      awayScore:  _as,
+      homeGoals:  _hg,
+      awayGoals:  _ag,
     }, {
       onSuccess: () => setSaved(true),
       onError:   (err) => alert(err.response?.data?.error || "Failed to save result"),
@@ -670,7 +670,7 @@ function FixtureExportCard({ round, fixtures, exportRef, visible }) {
         ))}
       </div>
 
-      <p style={{ color: "#1e293b", fontSize: 10, textAlign: "right", marginTop: 20 }}>tamil-efootballers.vercel.app</p>
+      <p style={{ color: "#1e293b", fontSize: 10, textAlign: "right", marginTop: 20 }}>Fluxion Arena</p>
     </div>
   )
 }

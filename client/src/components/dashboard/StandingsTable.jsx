@@ -121,6 +121,7 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
     const map = {}
     for (const rec of seasonRecords) {
       if (!rec.playerId) continue
+      if (rec.matchType !== "league") continue // Auction Tour matches only
       if (!map[rec.playerId]) map[rec.playerId] = { id: rec.playerId, name: rec.playerName, team: rec.playerTeam, wins: 0, draws: 0, losses: 0, goals: 0, played: 0 }
       const e = map[rec.playerId]
       e.played++

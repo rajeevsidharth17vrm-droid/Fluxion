@@ -31,9 +31,9 @@ function FixtureCard({ fix, onChanged }) {
   async function handleSave(isWalkover = false, walkoverGiverId = null) {
     let s1val = Number(score1), s2val = Number(score2)
     if (isWalkover && walkoverGiverId) {
-      // Walkover: giver loses 0-3
-      s1val = walkoverGiverId === fix.player1Id ? 0 : 3
-      s2val = walkoverGiverId === fix.player1Id ? 3 : 0
+      // Walkover: giver loses 0-2
+      s1val = walkoverGiverId === fix.player1Id ? 0 : 2
+      s2val = walkoverGiverId === fix.player1Id ? 2 : 0
     } else {
       if (score1 === "" || score2 === "") return
     }
@@ -278,7 +278,7 @@ function RoundExportCard({ round, byGroup, exportRef, visible }) {
       </div>
 
       <p style={{ color: "#1e293b", fontSize: 10, textAlign: "right", marginTop: 16, margin: "16px 0 0 0" }}>
-        tamil-efootballers.vercel.app
+        Fluxion Arena
       </p>
     </div>
   )

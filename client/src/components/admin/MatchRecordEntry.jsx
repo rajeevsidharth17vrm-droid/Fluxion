@@ -210,7 +210,7 @@ export default function MatchRecordEntry({ players, initialRecords }) {
       matchType,
       isWalkover,
       playerScore:   isWalkover ? 0 : (playerScore !== "" ? parseInt(playerScore) : undefined),
-      opponentScore: isWalkover ? 3 : (oppScore !== "" ? parseInt(oppScore) : undefined),
+      opponentScore: isWalkover ? 2 : (oppScore !== "" ? parseInt(oppScore) : undefined),
     }
 
     logRecord.mutate(payload, {
@@ -297,7 +297,7 @@ export default function MatchRecordEntry({ players, initialRecords }) {
               </button>
             </div>
             {isWalkover && (
-              <p className="text-xs text-orange-400 mt-1.5">Logged as Loss 0–3 (walkover given)</p>
+              <p className="text-xs text-orange-400 mt-1.5">Logged as Loss 0–2 (walkover given)</p>
             )}
           </div>
 
@@ -312,7 +312,7 @@ export default function MatchRecordEntry({ players, initialRecords }) {
             </select>
           </div>
 
-          {/* Score inputs — hidden when walkover (auto 0-3) */}
+          {/* Score inputs — hidden when walkover (auto 0-2) */}
           {!isWalkover && (
           <div>
             <label className="text-xs font-medium text-slate-400 mb-1.5 block">
