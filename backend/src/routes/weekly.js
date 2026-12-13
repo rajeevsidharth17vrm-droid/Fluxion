@@ -368,7 +368,7 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
     }).parse(req.body)
 
     const matchRes = await query(`
-      SELECT wtm.*, wt.season_number, wt.total_rounds, wt.id AS "tournamentId"
+      SELECT wtm.*, wt.total_rounds, wt.id AS "tournamentId"
       FROM weekly_tournament_matches wtm
       JOIN weekly_tournaments wt ON wt.id = wtm.tournament_id
       WHERE wtm.id = $1
