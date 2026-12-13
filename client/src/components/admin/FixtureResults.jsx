@@ -347,7 +347,7 @@ function FixtureCard({ fixture }) {
       return alert("Invalid scores — please enter valid numbers")
     }
     saveResult.mutate({
-      fixtureId:  fixture.id,
+      id:         fixture.id,
       homeScore:  _hs,
       awayScore:  _as,
       homeGoals:  _hg,
