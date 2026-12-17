@@ -466,64 +466,56 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
           </div>
         )
       )}
-      {/* MVP Rankings */}
+      {/* MVP Rankings — points list with bar scaled to the leader */}
       {view === "mvp" && (
         mvpRankings.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <Crown className="w-6 h-6 text-slate-600 mx-auto mb-2" />
             <p className="text-sm text-slate-500">No match records yet</p>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-surface-border">
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-slate-500 tracking-wide w-10">#</th>
-                  <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide">Player</th>
-                  <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide hidden sm:table-cell">Team</th>
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-gold tracking-wide">Pts</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mvpRankings.map((p, idx) => {
-                  const isFirst = idx === 0
-                  const playerObj = players?.find(pl => pl.id === p.id)
-                  return (
-                    <tr
-                      key={p.id}
-                      onClick={() => playerObj && onPlayerClick?.(playerObj)}
-                      className={cn(
-                        "border-b border-surface-border/50 transition-colors",
-                        playerObj ? "cursor-pointer table-row-hover" : "",
-                        isFirst && "bg-amber-400/5"
-                      )}
-                    >
-                      <td className="py-3 px-3 text-center">
-                        {isFirst
-                          ? <span className="rank-gold text-sm">1</span>
-                          : <span className="text-slate-500 text-sm">{idx + 1}</span>
-                        }
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={cn("inline-flex items-center gap-2 font-medium", isFirst ? "text-white" : "text-slate-300")}>
-                          <PlayerAvatarIcon player={playerObj || p} />
-                          {p.name}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-slate-400 text-xs hidden sm:table-cell">
-                        <span className="inline-flex items-center gap-1.5">
-                          <TeamLogoIcon logoUrl={playerObj?.teamLogo} name={p.team} />
-                          {p.team ?? "—"}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-gold">{p.points}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )
+        ) : (() => {
+          const topPts = Math.max(...mvpRankings.map(m => m.points), 1)
+          return (
+            <div>
+              {mvpRankings.map((p, idx) => {
+                const isFirst   = idx === 0
+                const playerObj = players?.find(pl => pl.id === p.id)
+                const pct       = Math.max(2, Math.round((p.points / topPts) * 100))
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => playerObj && onPlayerClick?.(playerObj)}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-3 border-b border-surface-border/50 transition-colors",
+                      playerObj ? "cursor-pointer table-row-hover" : "",
+                      isFirst && "bg-emerald-400/5"
+                    )}
+                  >
+                    <span className="w-8 flex-shrink-0 text-center">
+                      {isFirst
+                        ? <Crown className="w-4 h-4 text-gold mx-auto" />
+                        : <span className="text-xs text-slate-500">#{idx + 1}</span>}
+                    </span>
+                    <PlayerAvatarIcon player={playerObj || p} />
+                    <div className="flex-1 min-w-0">
+                      <p className={cn("text-sm font-semibold truncate", isFirst ? "text-white" : "text-slate-200")}>{p.name}</p>
+                      <div className="mt-1.5 h-1.5 rounded-full bg-pitch-800 overflow-hidden">
+                        <div
+                          className={cn("h-full rounded-full", isFirst ? "bg-emerald-400" : "bg-emerald-500/70")}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0 w-16">
+                      <p className={cn("text-sm font-bold font-mono", isFirst ? "text-emerald-400" : "text-white")}>{p.points}</p>
+                      <p className="text-[10px] text-slate-500">{p.played} {p.played === 1 ? "match" : "matches"}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })()
       )}
 
       {view === "teamknockout" && (
