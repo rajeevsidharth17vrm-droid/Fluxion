@@ -118,8 +118,8 @@ import { forwardRef } from "react"
 const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
   const now = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
 
-  const posColors = ["#34d399", "#60a5fa", "#fbbf24", "#c084fc"]
-  const rowBgs    = ["linear-gradient(90deg,#052e16,#064e3b22)", "linear-gradient(90deg,#0c1e3d,#1e3a5f22)", "linear-gradient(90deg,#2a1800,#78350f22)", "linear-gradient(90deg,#1a0a2e,#4c1d9522)"]
+  const posColors = ["#34d399", "#60a5fa", "#fbbf24", "#c084fc", "#22d3ee"]
+  const rowBgs    = ["linear-gradient(90deg,#052e16,#064e3b22)", "linear-gradient(90deg,#0c1e3d,#1e3a5f22)", "linear-gradient(90deg,#2a1800,#78350f22)", "linear-gradient(90deg,#1a0a2e,#4c1d9522)", "linear-gradient(90deg,#04222b,#0e749022)"]
 
   return (
     <div
@@ -182,9 +182,9 @@ const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
       <div>
         {teams.map((t, i) => {
           const gd      = (t.gf ?? 0) - (t.ga ?? 0)
-          const isTop4  = i < 4
-          const posColor = isTop4 ? posColors[i] : "#334155"
-          const rowBg   = isTop4 ? rowBgs[i] : "transparent"
+          const isTop5  = i < 5
+          const posColor = isTop5 ? posColors[i] : "#334155"
+          const rowBg   = isTop5 ? rowBgs[i] : "transparent"
 
           return (
             <div key={t.id} style={{
@@ -197,7 +197,7 @@ const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
             }}>
               {/* Position badge */}
               <div style={{ display: "flex", justifyContent: "center" }}>
-                {isTop4 ? (
+                {isTop5 ? (
                   <div style={{
                     width: 22, height: 22, borderRadius: 6,
                     background: `${posColor}22`,
@@ -216,21 +216,21 @@ const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
                   <img src={t.logoUrl} alt=""
                     style={{
                       width: 32, height: 32, borderRadius: "50%", objectFit: "cover",
-                      border: isTop4 ? `2px solid ${posColor}66` : "2px solid #1e293b",
-                      boxShadow: isTop4 ? `0 0 8px ${posColor}44` : "none",
+                      border: isTop5 ? `2px solid ${posColor}66` : "2px solid #1e293b",
+                      boxShadow: isTop5 ? `0 0 8px ${posColor}44` : "none",
                     }} />
                 ) : (
                   <div style={{
                     width: 32, height: 32, borderRadius: "50%", background: "#1e3a5f",
                     display: "flex", alignItems: "center", justifyContent: "center",
                     fontSize: 13, fontWeight: 900,
-                    border: isTop4 ? `2px solid ${posColor}55` : "2px solid #1e293b",
+                    border: isTop5 ? `2px solid ${posColor}55` : "2px solid #1e293b",
                   }}>{t.name?.charAt(0)}</div>
                 )}
                 <span style={{
-                  fontSize: 14, fontWeight: isTop4 ? 800 : 500,
-                  color: isTop4 ? "#f1f5f9" : "#94a3b8",
-                  letterSpacing: isTop4 ? 0.3 : 0,
+                  fontSize: 14, fontWeight: isTop5 ? 800 : 500,
+                  color: isTop5 ? "#f1f5f9" : "#94a3b8",
+                  letterSpacing: isTop5 ? 0.3 : 0,
                 }}>{t.name}</span>
               </div>
 
@@ -255,9 +255,9 @@ const StandingsCard = forwardRef(function StandingsCard({ teams }, ref) {
               <div style={{ display: "flex", justifyContent: "center" }}>
                 <div style={{
                   fontSize: 15, fontWeight: 900, minWidth: 36, textAlign: "center",
-                  color: isTop4 ? posColor : "#e2e8f0",
-                  background: isTop4 ? `${posColor}20` : "#ffffff08",
-                  border: isTop4 ? `1px solid ${posColor}44` : "1px solid #1e293b",
+                  color: isTop5 ? posColor : "#e2e8f0",
+                  background: isTop5 ? `${posColor}20` : "#ffffff08",
+                  border: isTop5 ? `1px solid ${posColor}44` : "1px solid #1e293b",
                   borderRadius: 8, padding: "3px 6px",
                 }}>{t.points ?? 0}</div>
               </div>

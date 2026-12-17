@@ -130,8 +130,10 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
       else if (rec.result === "draw") e.draws++
       else e.losses++
     }
+    // Points: 3 per win, 1 per draw, 0 per loss. Ties → more wins → fewer losses.
     return Object.values(map)
-      .sort((a, b) => b.wins - a.wins || b.goals - a.goals || a.losses - b.losses)
+      .map(e => ({ ...e, points: e.wins * 3 + e.draws }))
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || a.losses - b.losses)
       .slice(0, 15)
   })()
 
@@ -479,10 +481,7 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
                   <th className="py-2.5 px-3 text-center text-xs font-semibold text-slate-500 tracking-wide w-10">#</th>
                   <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide">Player</th>
                   <th className="py-2.5 px-4 text-left text-xs font-semibold text-slate-500 tracking-wide hidden sm:table-cell">Team</th>
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-emerald-400 tracking-wide">W</th>
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-slate-500 tracking-wide">D</th>
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-rose-400 tracking-wide">L</th>
-                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-amber-400 tracking-wide">Goals</th>
+                  <th className="py-2.5 px-3 text-center text-xs font-semibold text-gold tracking-wide">Pts</th>
                 </tr>
               </thead>
               <tbody>
@@ -517,10 +516,7 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
                           {p.team ?? "—"}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-emerald-400">{p.wins}</td>
-                      <td className="py-3 px-3 text-center font-mono text-sm text-slate-400">{p.draws}</td>
-                      <td className="py-3 px-3 text-center font-mono text-sm text-rose-400">{p.losses}</td>
-                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-amber-400">{p.goals}</td>
+                      <td className="py-3 px-3 text-center font-bold font-mono text-sm text-gold">{p.points}</td>
                     </tr>
                   )
                 })}

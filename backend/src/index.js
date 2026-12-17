@@ -213,6 +213,7 @@ try {
   await query(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS revolution_pts INT DEFAULT 0`)
   await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS rejection_reason TEXT`)
   await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS team_resolved_at TIMESTAMPTZ`)
+  await query(`ALTER TABLE trade_requests ADD COLUMN IF NOT EXISTS team_reviewed_by INT REFERENCES users(id)`)
   await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_to TEXT`)
   await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS thunder_from TEXT`)
   await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS is_thunder BOOLEAN DEFAULT FALSE`)
@@ -222,6 +223,17 @@ try {
   await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS has_entered BOOLEAN DEFAULT FALSE`)
   await query(`ALTER TABLE ucl_fixtures ADD COLUMN IF NOT EXISTS is_walkover BOOLEAN DEFAULT FALSE`)
   await query(`ALTER TABLE weekly_tournament_matches ADD COLUMN IF NOT EXISTS match_order INT`)
+  // auction_sessions
+  await query(`ALTER TABLE auction_sessions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ`)
+  // auction_pool
+  await query(`ALTER TABLE auction_pool ADD COLUMN IF NOT EXISTS round_seen INT DEFAULT 1`)
+  await query(`ALTER TABLE auction_pool ADD COLUMN IF NOT EXISTS skipped_at TIMESTAMPTZ`)
+  // auction_sales
+  await query(`ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS price INT`)
+  await query(`ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS round INT DEFAULT 1`)
+  await query(`ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS rtm_used BOOLEAN DEFAULT FALSE`)
+  await query(`ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS rtm_team_id INT`)
+  await query(`ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS sold_at TIMESTAMPTZ DEFAULT NOW()`)
 } catch (e) { console.error("[missing columns] migration:", e.message) }
 
 // ── Status constraint fixes ───────────────────────────────────────────────────

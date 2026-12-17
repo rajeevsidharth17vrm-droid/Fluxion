@@ -89,10 +89,10 @@ router.post("/", authenticate, async (req, res, next) => {
     if (!targetRes.rows[0]) return res.status(404).json({ error: "Player not found" })
     const target = targetRes.rows[0]
 
-    // My team's purse = budget minus auction price of current squad
+    // My team's purse = teams.budget (already reduced by auction purchases,
+    // same value the dashboard shows as the remaining purse)
     const myTeamRes = await query(`
-      SELECT t.budget - COALESCE((SELECT SUM(p.auction_price) FROM players p WHERE p.team_id = t.id), 0) AS purse
-      FROM teams t WHERE t.id = $1
+      SELECT t.budget AS purse FROM teams t WHERE t.id = $1
     `, [fromTeamId])
     const myBudget = myTeamRes.rows[0]?.purse ?? 0
 
