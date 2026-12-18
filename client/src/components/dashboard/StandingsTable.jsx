@@ -119,20 +119,25 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
   // Aggregate: wins, draws, losses, goals per player from league fixtures only
   const mvpRankings = (() => {
     const map = {}
-    for (const rec of seasonRecords) {
-      if (!rec.playerId) continue
-      if (rec.matchType !== "league") continue // Auction Tour matches only
-      if (!map[rec.playerId]) map[rec.playerId] = { id: rec.playerId, name: rec.playerName, team: rec.playerTeam, wins: 0, draws: 0, losses: 0, goals: 0, played: 0 }
-      const e = map[rec.playerId]
+    const credit = (id, name, team, result) => {
+      if (!id) return
+      if (!map[id]) map[id] = { id, name, team, wins: 0, draws: 0, losses: 0, played: 0 }
+      const e = map[id]
       e.played++
-      e.goals += rec.playerScore ?? 0
-      if (rec.result === "win")  e.wins++
-      else if (rec.result === "draw") e.draws++
+      if (result === "win") e.wins++
+      else if (result === "draw") e.draws++
       else e.losses++
     }
-    // Points: 3 per win, 1 per draw, 0 per loss. Ties → more wins → fewer losses.
+    for (const rec of seasonRecords) {
+      if (rec.matchType !== "league") continue // Auction Tour matches only
+      // Each record is stored from the "home" player's side — credit both players
+      const oppResult = rec.result === "win" ? "loss" : rec.result === "loss" ? "win" : "draw"
+      credit(rec.playerId,   rec.playerName,   rec.playerTeam,   rec.result)
+      credit(rec.opponentId, rec.opponentName, rec.opponentTeam, oppResult)
+    }
+    // Points: 3 per win, 1 per draw, -1 per loss. Ties → more wins → fewer losses.
     return Object.values(map)
-      .map(e => ({ ...e, points: e.wins * 3 + e.draws }))
+      .map(e => ({ ...e, points: e.wins * 3 + e.draws - e.losses }))
       .sort((a, b) => b.points - a.points || b.wins - a.wins || a.losses - b.losses)
       .slice(0, 15)
   })()
