@@ -11,7 +11,7 @@ import { query } from "../db/pool.js"
 import { authenticate, adminOnly } from "../middleware/auth.js"
 import { reconcileTrophyRoster, awardOrReassignTrophy } from "../services/trophyAwards.js"
 import { reconcileTeamTrophy } from "../services/teamTrophyAwards.js"
-import { addBdr, addBdrWithLabel, upsertBdrForSource, addLeagueBdr, addTeamChampionshipPts } from "../services/bdrAwards.js"
+import { addBdr, addBdrWithLabel, upsertBdrForSource, addLeagueBdr, addTeamChampionshipPts, awardAuctionGoldenBootBdr } from "../services/bdrAwards.js"
 import { updateSeasonRecord } from "../services/seasonRecord.js"
 
 // Auction Tour BDR: Champion=50, Runner-up=30, 3rd/4th/Europa=0
@@ -40,8 +40,8 @@ async function awardBdrToTeam(teamId, bdr, label, season) {
   }
 }
 
-async function awardChampPtsToTeam(_teamId, _pts) {
-  return // Championship disabled
+async function awardChampPtsToTeam(teamId, pts) {
+  if (!pts || !teamId) return
   await addTeamChampionshipPts(teamId, pts)
 }
 
@@ -360,6 +360,7 @@ router.patch("/knockout/:phase", authenticate, adminOnly, async (req, res, next)
           seasonNumber: season,
         })
       }
+      await awardAuctionGoldenBootBdr(season) // Golden Boot BDR (+15), edit-safe
       await query("UPDATE tlg_seasons SET status='completed' WHERE id=$1", [seasonId])
 
       // ── Auto-award Team League trophy to winning team (TLG groups+knockout format) ──

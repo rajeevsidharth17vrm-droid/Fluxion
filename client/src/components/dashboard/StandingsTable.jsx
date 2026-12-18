@@ -117,6 +117,12 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
   const { data: seasonRecords = [] } = useSeasonMatchRecords(currentSeason)
 
   // Aggregate: wins, draws, losses, goals per player from league fixtures only
+  // 3rd place team = loser of the Challenger Final → its players get +20 MVP points
+  const cfMatch = playoffsData?.matches?.find(m => m.matchType === "challenger_final")
+  const thirdPlaceTeamId = cfMatch?.status === "completed"
+    ? (cfMatch.winnerTeamId === cfMatch.team1Id ? cfMatch.team2Id : cfMatch.team1Id)
+    : null
+
   const mvpRankings = (() => {
     const map = {}
     const credit = (id, name, team, result) => {
@@ -135,9 +141,12 @@ export default function StandingsTable({ teams, players, onPlayerClick, view: co
       credit(rec.playerId,   rec.playerName,   rec.playerTeam,   rec.result)
       credit(rec.opponentId, rec.opponentName, rec.opponentTeam, oppResult)
     }
-    // Points: 3 per win, 1 per draw, -1 per loss. Ties → more wins → fewer losses.
+    // Points: 3 per win, 1 per draw, -1 per loss, +20 for 3rd-place team players. Ties → more wins → fewer losses.
     return Object.values(map)
-      .map(e => ({ ...e, points: e.wins * 3 + e.draws - e.losses }))
+      .map(e => {
+        const onThirdPlaceTeam = thirdPlaceTeamId != null && players?.find(pl => pl.id === e.id)?.teamId === thirdPlaceTeamId
+        return { ...e, points: e.wins * 3 + e.draws - e.losses + (onThirdPlaceTeam ? 20 : 0) }
+      })
       .sort((a, b) => b.points - a.points || b.wins - a.wins || a.losses - b.losses)
       .slice(0, 15)
   })()

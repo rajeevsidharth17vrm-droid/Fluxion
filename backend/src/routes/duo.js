@@ -82,10 +82,8 @@ const router = Router()
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy10_count INT DEFAULT 0`)
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy11_count INT DEFAULT 0`)
     await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy12_count INT DEFAULT 0`)
-    await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS trophy13_count INT DEFAULT 0`)
-    await query(`DROP VIEW IF EXISTS players_full`)
     await query(`
-      CREATE VIEW players_full AS
+      CREATE OR REPLACE VIEW players_full AS
       SELECT
         p.id, p.name, p.alias, p.grade,
         p.auction_price AS "auctionPrice",
@@ -104,21 +102,19 @@ const router = Router()
         p.trophy10_count AS "trophy10Count",
         p.trophy11_count AS "trophy11Count",
         p.trophy12_count AS "trophy12Count",
-        p.trophy13_count AS "trophy13Count",
         p.is_captain     AS "isCaptain",
         p.grade_floor    AS "gradeFloor",
         p.grade_ceiling  AS "gradeCeiling",
         t.name           AS team,
-        t.id             AS "teamId",
+        p.team_id        AS "teamId",
         t.logo_url       AS "teamLogo",
         p.avatar_id      AS "avatarId",
         p.avatar_url     AS "avatarUrl",
-        p.avatar_bg_url  AS "avatarBgUrl",
-        p.image_url      AS "imageUrl"
+        p.avatar_bg_url  AS "avatarBgUrl"
       FROM players p
       LEFT JOIN teams t ON p.team_id = t.id
     `)
-  } catch (e) { console.error("[duo] players_full view migration:", e.message) }
+  } catch (e) { console.error("[duo] trophy10/11 migration:", e.message) }
   // Player setup columns for group stage (which player plays Set 1 vs Set 2)
   try {
     await query(`ALTER TABLE duo_fixtures ADD COLUMN IF NOT EXISTS set1_home_player_id INT REFERENCES players(id)`)
@@ -825,17 +821,12 @@ router.post("/fixtures/:id/score", authenticate, adminOnly, async (req, res, nex
   } catch (err) { next(err) }
 })
 
-// ── POST /api/duo/knockout/generate — admin: advance qualifiers to knockout ───
-// Accepts optional selectedPairIds for manual qualification; falls back to
-// auto top-2 from each group when not provided.
+// ── POST /api/duo/knockout/generate — admin: advance top 2 from each group ───
 router.post("/knockout/generate", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { seasonNumber, selectedPairIds } = z.object({
-      seasonNumber:    z.number().int().positive(),
-      selectedPairIds: z.array(z.number().int().positive()).optional(),
-    }).parse(req.body)
+    const { seasonNumber } = z.object({ seasonNumber: z.number().int().positive() }).parse(req.body)
 
-    // Full standings (always fetched — needed for group history recording)
+    // Get top 2 from each group
     const standings = await query(`
       SELECT
         dgm.duo_pair_id AS "duoPairId", dgm.points, dgm.gf - dgm.ga AS gd, dgm.gf,
@@ -846,25 +837,7 @@ router.post("/knockout/generate", authenticate, adminOnly, async (req, res, next
       WHERE g.season_number = $1
     `, [seasonNumber])
 
-    let qualifiers
-    if (selectedPairIds && selectedPairIds.length >= 2) {
-      // Manual: use the admin-selected pairs, preserving their standings rank info
-      qualifiers = standings.rows.filter(r => selectedPairIds.includes(Number(r.duoPairId)))
-      // Within each group, re-rank by standings so winners/runners-up are correct
-      const byGroup = {}
-      for (const q of qualifiers) {
-        if (!byGroup[q.groupId]) byGroup[q.groupId] = []
-        byGroup[q.groupId].push(q)
-      }
-      // Sort each group's qualifiers by their existing rnk and re-assign 1/2
-      qualifiers = Object.values(byGroup).flatMap(gqs => {
-        const sorted = [...gqs].sort((a, b) => Number(a.rnk) - Number(b.rnk))
-        return sorted.map((q, i) => ({ ...q, rnk: i + 1 }))
-      })
-    } else {
-      // Auto: top 2 from each group
-      qualifiers = standings.rows.filter(r => r.rnk <= 2)
-    }
+    const qualifiers = standings.rows.filter(r => r.rnk <= 2)
 
     if (qualifiers.length < 4) return res.status(400).json({ error: "Not enough qualifiers" })
 
@@ -1839,8 +1812,8 @@ router.post("/fixtures/:id/decider/result", authenticate, adminOnly, async (req,
       // BDR awards — claimAward ensures exactly once per fixture regardless of re-saves
       const winnerPair = winnerPairId === fix.home_pair_id ? homePair : awayPair
       const loserPair  = loserPairId  === fix.home_pair_id ? homePair : awayPair
-      const LOSER_BDR  = { qf: 4, sf: 6, final: 8 }
-      const WINNER_BDR = { final: 10 }
+      const LOSER_BDR  = { qf: 0, sf: 10, final: 20 }
+      const WINNER_BDR = { final: 30 }
       const loserBdr   = LOSER_BDR[fix.knockout_round]
       const winnerBdr  = WINNER_BDR[fix.knockout_round]
       const loserSn3      = loserPair.season_number

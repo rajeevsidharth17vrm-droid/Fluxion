@@ -118,3 +118,35 @@ export async function upsertBdrForSource(playerId, delta, label, seasonNumber, s
     `, [delta, sourceKey])
   }
 }
+
+// Auction Tour Golden Boot: +15 BDR to the league top scorer for the season.
+// Edit-safe — remembers the current holder in app_settings and reverses the
+// old holder's award if the top scorer changes after a result edit.
+export async function awardAuctionGoldenBootBdr(season) {
+  if (!season) return
+  const gbRes = await query(`
+    SELECT p.id,
+      COALESCE(SUM(CASE WHEN mr.player_id = p.id THEN mr.player_score
+                        WHEN mr.opponent_id = p.id THEN mr.opponent_score ELSE 0 END), 0) AS goals
+    FROM players p
+    JOIN match_records mr ON (mr.player_id = p.id OR mr.opponent_id = p.id)
+      AND mr.match_type::text = 'league' AND mr.season_number = $1
+    GROUP BY p.id
+    ORDER BY goals DESC
+    LIMIT 1
+  `, [season])
+  const top = gbRes.rows[0]?.goals > 0 ? gbRes.rows[0] : null
+  const holderKey = `tl_gb_bdr_holder_s${season}`
+  const oldRes = await query("SELECT value FROM app_settings WHERE key = $1", [holderKey])
+  const oldId = oldRes.rows[0]?.value ? parseInt(oldRes.rows[0].value) : null
+  const newId = top ? top.id : null
+  if (oldId === newId) return
+  const label = `Auction Tour S${season} Golden Boot`
+  if (oldId) await upsertBdrForSource(oldId, -15, label, season, `tl_golden_boot_s${season}_player_${oldId}`)
+  if (newId) await upsertBdrForSource(newId,  15, label, season, `tl_golden_boot_s${season}_player_${newId}`)
+  await query(
+    `INSERT INTO app_settings (key, value) VALUES ($1, $2)
+     ON CONFLICT (key) DO UPDATE SET value = $2`,
+    [holderKey, newId ? String(newId) : ""]
+  )
+}

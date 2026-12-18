@@ -346,9 +346,8 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
 
     // Total BDR a player should have for reaching a given round
     function bdrForReaching(round) {
+      // Solo Tour: only Runner-up (20) and Champion (30) earn BDR — no QF/SF/3rd/4th points
       if (round >= 5) return 20  // reached Final = runner-up level
-      if (round >= 4) return 13  // reached SF
-      if (round >= 3) return 8   // reached QF
       return 0
     }
 

@@ -706,6 +706,10 @@ router.post("/:id/close", authenticate, adminOnly, async (req, res, next) => {
             }
           }
 
+          // Golden Boot BDR (+15) for the league top scorer — edit-safe
+          const { awardAuctionGoldenBootBdr } = await import("../services/bdrAwards.js")
+          await awardAuctionGoldenBootBdr(season)
+
           // Store champion team ID so the frontend celebration can detect it
           // (without a playoff Final to watch, the frontend needs another signal)
           await query(`

@@ -434,9 +434,8 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
     // Solo Tour BDR totals: QF=8, SF=13, Final(runner-up)=20, Champion=30
     // Diffs: reach QF=+8, reach SF=+5, reach Final=+7, win Final=+10
     function bdrForReaching(round) {
-      if (round >= finalRound) return 20  // reached Final = runner-up level
-      if (round >= sfRound)    return 13  // reached SF
-      if (round >= qfRound)    return 8   // reached QF
+      // Weekend Series: only Runner-up (10) and Winner (20) earn BDR — no QF/SF/3rd/4th points
+      if (round >= finalRound) return 10
       return 0
     }
 
@@ -449,7 +448,7 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
     }
 
     // Champion bonus: awarded on top of runner-up when winning the final
-    const championBonus = match.round === finalRound ? (30 - 20) : 0
+    const championBonus = match.round === finalRound ? (20 - 10) : 0
 
     // The diff this match's winner earns (either advancing or winning final)
     const winnerDiff = match.round === finalRound
@@ -553,7 +552,7 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
           // Reverse old holder's golden boot BDR (breakdown row + total)
           if (oldGbHolderId) {
             await upsertBdrForSource(
-              oldGbHolderId, -4,
+              oldGbHolderId, 0,
               `${tournamentName} · Golden Boot`,
               season,
               `weekly_gb_bdr_${match.tournament_id}_${oldGbHolderId}`
@@ -562,7 +561,7 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
           // Award new holder — single row per tournament for golden boot
           if (newGbHolder) {
             await upsertBdrForSource(
-              newGbHolder.id, 15,
+              newGbHolder.id, 0,
               `${tournamentName} · Golden Boot`,
               season,
               `weekly_gb_bdr_${match.tournament_id}_${newGbHolder.id}`
@@ -689,9 +688,8 @@ router.post("/migrate-bdr", authenticate, adminOnly, async (req, res, next) => {
     const qfRound    = totalRounds - 2
 
     function bdrForReaching(round) {
-      if (round >= finalRound) return 20
-      if (round >= sfRound)    return 13
-      if (round >= qfRound)    return 8
+      // Weekend Series: only Runner-up (10) and Winner (20) earn BDR — no QF/SF/3rd/4th points
+      if (round >= finalRound) return 10
       return 0
     }
     function advancementDiff(currentRound) {
@@ -747,7 +745,7 @@ router.post("/migrate-bdr", authenticate, adminOnly, async (req, res, next) => {
     `, [tournamentId])
 
     const bdrAccum = {}   // playerId → total advancement BDR earned this tournament
-    const championBonus = 10 - 8  // = 2
+    const championBonus = 20 - 10  // = 10 (Winner 20, Runner-up 10)
 
     for (const m of matchesRes.rows) {
       const diff = m.round === finalRound
@@ -789,7 +787,7 @@ router.post("/migrate-bdr", authenticate, adminOnly, async (req, res, next) => {
       // Only insert if no new-style row exists yet for this source
       const gbSourceKey = `weekly_gb_bdr_${tournamentId}_${gbWinner.id}`
       await upsertBdrForSource(
-        gbWinner.id, 15,
+        gbWinner.id, 0,
         `${tournamentName} · Golden Boot`,
         season,
         gbSourceKey
