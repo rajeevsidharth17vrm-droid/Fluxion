@@ -293,7 +293,9 @@ router.get("/:id/best-league-performer", async (req, res, next) => {
 router.get("/all", async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT id, name, logo_url AS "logoUrl" FROM teams ORDER BY name ASC`
+      `SELECT t.id, t.name, t.logo_url AS "logoUrl", t.budget,
+              (SELECT COUNT(*)::int FROM players p WHERE p.team_id = t.id) AS "playerCount"
+       FROM teams t ORDER BY t.name ASC`
     )
     res.json(result.rows)
   } catch (err) { next(err) }
@@ -1049,6 +1051,29 @@ router.patch("/:id", authenticate, adminOnly, async (req, res, next) => {
     `, [name ?? null, played, won, drawn, lost, gf, ga, budget ?? null, req.params.id])
     if (!result.rows[0]) return res.status(404).json({ error: "Team not found" })
     res.json(result.rows[0])
+  } catch (err) { next(err) }
+})
+
+// PATCH /api/teams/:id/purse — admin adds to (positive) or deducts from
+// (negative) a team's remaining purse. Applied as a change, not an overwrite,
+// so it cannot undo a sale or signing made in the meantime.
+router.patch("/:id/purse", authenticate, adminOnly, async (req, res, next) => {
+  try {
+    const { amount } = z.object({
+      amount: z.number().int().refine(n => n !== 0, "Amount cannot be 0"),
+    }).parse(req.body)
+
+    const result = await query(
+      `UPDATE teams SET budget = COALESCE(budget, 0) + $1
+       WHERE id = $2 AND COALESCE(budget, 0) + $1 >= 0
+       RETURNING id, name, budget`,
+      [amount, req.params.id]
+    )
+    if (result.rows[0]) return res.json(result.rows[0])
+
+    const team = await query("SELECT name, budget FROM teams WHERE id = $1", [req.params.id])
+    if (!team.rows[0]) return res.status(404).json({ error: "Team not found" })
+    res.status(400).json({ error: `${team.rows[0].name} has only ${team.rows[0].budget ?? 0} left` })
   } catch (err) { next(err) }
 })
 

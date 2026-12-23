@@ -534,7 +534,7 @@ export default function PlayerManagement({ players, onPlayerClick }) {
           onChange={e => setTeamFilter(e.target.value)}
           className="bg-pitch-800 border border-surface-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent/40 max-w-[160px]"
         >
-          {allTeamNames.map(t => <option key={t}>{t}</option>)}
+          {allTeamNames.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 

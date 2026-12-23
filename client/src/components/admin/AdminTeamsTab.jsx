@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { Trophy, ChevronDown, ChevronUp, Plus, Trash2, Check, Download, Loader2 } from "lucide-react"
+import { Trophy, ChevronDown, ChevronUp, Plus, Minus, Trash2, Check, Download, Loader2 } from "lucide-react"
 import api, { teamsApi } from "../../lib/api"
 import { cn } from "../../lib/utils"
 import { useCachedImage } from "../../hooks/useCachedImage"
@@ -202,6 +202,53 @@ async function downloadSquadImage(team) {
   link.click()
 }
 
+// ── Remaining purse: add or deduct ────────────────────────────────────────────
+function PurseControls({ team }) {
+  const qc = useQueryClient()
+  const [amount, setAmount] = useState("")
+
+  const mut = useMutation({
+    mutationFn: (change) => api.patch(`/teams/${team.id}/purse`, { amount: change }).then(r => r.data),
+    onSuccess: () => {
+      setAmount("")
+      qc.invalidateQueries({ queryKey: ["teams-all"] })
+      qc.invalidateQueries({ queryKey: ["teams"] })
+    },
+  })
+
+  const value = Number(amount)
+  const valid = Number.isInteger(value) && value > 0
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-surface-border">
+      <span className="text-xs text-slate-500">Remaining purse</span>
+      <span className="text-sm font-bold font-mono text-emerald-400 mr-auto">₹{team.budget ?? "—"}</span>
+      <input
+        type="number" min="1" placeholder="Amount" value={amount}
+        onChange={e => { setAmount(e.target.value); mut.reset() }}
+        className="bg-pitch-800 border border-surface-border rounded-lg px-3 py-1.5 text-xs text-white w-24 focus:outline-none focus:border-accent/40"
+      />
+      <button
+        onClick={() => mut.mutate(value)}
+        disabled={!valid || mut.isPending}
+        className="flex items-center gap-1 bg-accent/20 text-accent border border-accent/30 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-accent/30 disabled:opacity-50"
+      >
+        <Plus className="w-3.5 h-3.5" /> Add
+      </button>
+      <button
+        onClick={() => mut.mutate(-value)}
+        disabled={!valid || mut.isPending}
+        className="flex items-center gap-1 bg-rose-500/10 text-rose-400 border border-rose-400/30 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-rose-500/20 disabled:opacity-50"
+      >
+        <Minus className="w-3.5 h-3.5" /> Deduct
+      </button>
+      {mut.error && (
+        <p className="w-full text-xs text-rose-400">{mut.error.response?.data?.error || "Could not update the purse"}</p>
+      )}
+    </div>
+  )
+}
+
 // ── Per-team trophy manager ────────────────────────────────────────────────────
 function TeamCard({ team }) {
   const qc           = useQueryClient()
@@ -260,7 +307,7 @@ function TeamCard({ team }) {
         }
         <div className="flex-1 text-left min-w-0">
           <p className="font-bold text-white text-sm">{team.name}</p>
-          <p className="text-xs text-slate-500">{team.playerCount ?? "—"} players · Budget ₹{team.budget ?? 1000}</p>
+          <p className="text-xs text-slate-500">{team.playerCount ?? "—"} players</p>
         </div>
         <div className="flex items-center gap-3 mr-2">
           {teamLeagueWins.length > 0 && (
@@ -280,6 +327,8 @@ function TeamCard({ team }) {
         </button>
         {open ? <ChevronUp className="w-4 h-4 text-slate-500 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-500 flex-shrink-0" />}
       </button>
+
+      <PurseControls team={team} />
 
       {/* Expanded trophy management */}
       {open && (
@@ -338,6 +387,7 @@ export default function AdminTeamsTab() {
   const { data: teams = [], isLoading } = useQuery({
     queryKey: ["teams-all"],
     queryFn:  teamsApi.listAll,
+    refetchOnMount: "always", // purse changes elsewhere, so never show a cached one
   })
 
   return (
@@ -345,7 +395,7 @@ export default function AdminTeamsTab() {
 
       {/* Per-team trophy management */}
       <div>
-        <p className="section-label mb-3">Teams — Trophy Management</p>
+        <p className="section-label mb-3">Teams — Purse and Trophies</p>
         <p className="text-xs text-slate-500 mb-4">
           Trophies are awarded automatically when finals are logged. Use this to manually correct or add entries if the auto-award fails.
         </p>

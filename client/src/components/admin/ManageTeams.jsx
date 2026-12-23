@@ -112,7 +112,9 @@ function TeamRow({ team, players }) {
 
   const handleSave = () => {
     if (!name.trim()) return
-    saveWithLogo.mutate({ id: team.id, name, budget: Number(budget), file: logoFile })
+    // Send the budget only if it was edited, so renaming never overwrites the purse
+    const newBudget = Number(budget) === Number(team.budget ?? 1000) ? undefined : Number(budget)
+    saveWithLogo.mutate({ id: team.id, name, budget: newBudget, file: logoFile })
   }
 
   function cancelEdit() {
@@ -347,7 +349,7 @@ function TeamRow({ team, players }) {
 }
 
 export default function ManageTeams({ players = [] }) {
-  const { data: teams = [], isLoading } = useQuery({ queryKey: ["teams-all"], queryFn: teamsApi.listAll })
+  const { data: teams = [], isLoading } = useQuery({ queryKey: ["teams-all"], queryFn: teamsApi.listAll, refetchOnMount: "always" })
 
   if (isLoading) return <div className="text-slate-500 text-sm py-4">Loading teams…</div>
 

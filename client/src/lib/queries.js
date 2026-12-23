@@ -439,7 +439,11 @@ export const useDeleteSeasonRecord = () => {
 }
 
 export const useTeam = (id) =>
-  useQuery({ queryKey: QK.team(id), queryFn: () => teamsApi.get(id), enabled: !!id })
+  useQuery({
+    queryKey: QK.team(id), queryFn: () => teamsApi.get(id), enabled: !!id,
+    // The admin can change the purse or squad at any time
+    staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchInterval: 30_000,
+  })
 
 export const usePlayers = (params) =>
   useQuery({ queryKey: QK.players(params), queryFn: () => playersApi.list(params), staleTime: 1000 * 60 * 2, enabled: !params?.teamId || !!params.teamId })

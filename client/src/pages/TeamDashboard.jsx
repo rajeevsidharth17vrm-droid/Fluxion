@@ -57,8 +57,11 @@ export default function TeamDashboard() {
 
   const myPlayers     = teamData?.players || []
   const myTeamName    = teamData?.name || ""
-  // Use the admin-set auction budget when a session is active; fall back to team purse
-  const myPurse       = auctionData?.session?.budgetPerTeam ?? teamData?.purse ?? teamData?.budget ?? 0
+  // Remaining purse. During a live auction the auction state updates first.
+  const auctionTeam   = auctionData?.session?.status === "active"
+    ? auctionData.teams?.find(t => t.id === user?.teamId)
+    : null
+  const myPurse       = auctionTeam?.budget ?? teamData?.purse ?? teamData?.budget ?? 0
   const pendingReceived = trades.filter(t => t.direction === "received" && t.status === "pending_team").length
 
   // Championship ranking

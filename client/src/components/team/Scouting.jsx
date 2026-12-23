@@ -99,7 +99,7 @@ export default function Scouting({ allPlayers, myTeamName, myPlayers = [], myPur
           </select>
           <select value={teamFilter} onChange={e => setTeamFilter(e.target.value)}
             className="bg-pitch-800 border border-surface-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent/40 max-w-[160px]">
-            {teams.map(t => <option key={t}>{t}</option>)}
+            {teams.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
       </div>

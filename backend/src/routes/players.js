@@ -1,12 +1,32 @@
 import { Router } from "express"
 import { z } from "zod"
-import { query } from "../db/pool.js"
+import { query, withTransaction } from "../db/pool.js"
 import { authenticate, adminOnly } from "../middleware/auth.js"
 import { recalcMarketValue } from "../services/marketValue.js"
 import { recalcForm }        from "../services/form.js"
 import { incrementHistory, roundLabel, buildHistoryResponse } from "../services/tournamentHistoryService.js"
 
 const router = Router()
+
+// ── Team purse ───────────────────────────────────────────────────────────────
+// A team pays a player's auction price when the player joins it, and gets it
+// back when the player leaves. Captains have a price of 0.
+// `delta` > 0 charges the team, `delta` < 0 refunds it.
+async function adjustBudget(q, teamId, delta) {
+  if (!teamId || !delta) return
+  const res = await q(
+    "UPDATE teams SET budget = budget - $1 WHERE id = $2 AND ($1 <= 0 OR budget >= $1) RETURNING id",
+    [delta, teamId]
+  )
+  if (res.rows.length === 0) {
+    const team = await q("SELECT name, budget FROM teams WHERE id = $1", [teamId])
+    const err = new Error(team.rows[0]
+      ? `${team.rows[0].name} has only ${team.rows[0].budget} left, but this needs ${delta}`
+      : "Team not found")
+    err.status = 400
+    throw err
+  }
+}
 
 // POST /api/players/reset-mv — admin resets all player market values and form to 0
 router.post("/reset-mv", authenticate, adminOnly, async (req, res, next) => {
@@ -188,7 +208,9 @@ router.post("/", authenticate, adminOnly, async (req, res, next) => {
       return res.status(409).json({ error: `Player "${name}" already exists` })
     }
 
-    const result = await query(`
+    const result = await withTransaction(async ({ query: q }) => {
+      await adjustBudget(q, teamId, finalAuctionPrice)
+      return q(`
       INSERT INTO players (
         name, alias, team_id, grade, is_captain, auction_price, market_value, base_value,
         trophy1_count, trophy2_count, trophy3_count, trophy4_count
@@ -211,6 +233,7 @@ router.post("/", authenticate, adminOnly, async (req, res, next) => {
       finalAuctionPrice, finalMarketValue, baseValue ?? 0,
       trophy1Count, trophy2Count, trophy3Count, trophy4Count,
     ])
+    })
     res.status(201).json(result.rows[0])
   } catch (err) { next(err) }
 })
@@ -320,7 +343,13 @@ router.patch("/:id", authenticate, adminOnly, async (req, res, next) => {
     const isCaptainProvided  = "isCaptain" in req.body
     const auctionPriceValue  = isCaptainProvided && isCaptain ? 0 : (auctionPrice ?? null)
 
-    const result = await query(`
+    // The player change and the purse change succeed or fail together
+    const result = await withTransaction(async ({ query: q }) => {
+      const before = (await q(
+        "SELECT team_id, auction_price FROM players WHERE id = $1 FOR UPDATE", [req.params.id]
+      )).rows[0]
+
+      const updated = await q(`
       UPDATE players SET
         name          = COALESCE($1, name),
         alias         = COALESCE($2, alias),
@@ -376,6 +405,20 @@ router.patch("/:id", authenticate, adminOnly, async (req, res, next) => {
 
     ])
 
+      const after = updated.rows[0]
+      if (before && after) {
+        const oldPrice = before.auction_price || 0
+        const newPrice = after.auctionPrice || 0
+        if (before.team_id === after.teamId) {
+          await adjustBudget(q, after.teamId, newPrice - oldPrice)
+        } else {
+          await adjustBudget(q, before.team_id, -oldPrice)
+          await adjustBudget(q, after.teamId, newPrice)
+        }
+      }
+      return updated
+    })
+
     if (!result.rows[0]) return res.status(404).json({ error: "Player not found" })
 
     // Update grade_floor and grade_ceiling separately to avoid null type issues
@@ -413,11 +456,15 @@ router.patch("/:id", authenticate, adminOnly, async (req, res, next) => {
 // DELETE /api/players/:id
 router.delete("/:id", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const result = await query(
-      "DELETE FROM players WHERE id = $1 RETURNING id, name", [req.params.id]
-    )
-    if (!result.rows[0]) return res.status(404).json({ error: "Player not found" })
-    res.json({ deleted: true, player: result.rows[0] })
+    const player = await withTransaction(async ({ query: q }) => {
+      const gone = (await q(
+        "DELETE FROM players WHERE id = $1 RETURNING id, name, team_id, auction_price", [req.params.id]
+      )).rows[0]
+      if (gone) await adjustBudget(q, gone.team_id, -(gone.auction_price || 0))
+      return gone
+    })
+    if (!player) return res.status(404).json({ error: "Player not found" })
+    res.json({ deleted: true, player: { id: player.id, name: player.name } })
   } catch (err) { next(err) }
 })
 
