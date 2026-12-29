@@ -470,20 +470,6 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
         await upsertBdrForSource(gbHolder, 15, `UCL S${season} Golden Boot`, season, gbPrefix + gbHolder)
       }
 
-      // ── Ballon d'Or — player with most BDR points ──────────────────────────
-      const ballondorRes = await query(
-        "SELECT id, name FROM players WHERE removed_at IS NULL ORDER BY bdr_points DESC LIMIT 1"
-      )
-      const ballondorWinner = ballondorRes.rows[0]
-      if (ballondorWinner) {
-        await awardOrReassignTrophy({
-          sourceKey:    `ballondor_season_${season}`,
-          trophyColumn: "trophy1_count",
-          playerId:     ballondorWinner.id,
-          seasonNumber: season,
-        })
-      }
-
       // ── Auto-award Championship trophy to the UCL winner's team ──────────
       let championshipTeamName = null
       if (finalRes.rows[0]?.winner_id) {
@@ -523,10 +509,9 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
         [finalRes.rows[0]?.winner_id]
       )
 
-      // ── Auto-fill season record (UCL + Ballon d'Or + Championship fields) ─
+      // ── Auto-fill season record (UCL + Championship fields) ─
       await updateSeasonRecord(season, {
         ucl_winner:           uclWinnerNameRes.rows[0]?.name ?? null,
-        ballondor_winner:     ballondorWinner?.name ?? null,
         championship_winner:  championshipTeamName,
       })
 
