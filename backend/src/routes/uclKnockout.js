@@ -369,7 +369,8 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
 
     // If this is an edit, reverse the old winner's diff
     if (oldMatchRecordId && match.winner_id && winnerDiff > 0) {
-      await addBdr(match.winner_id, -winnerDiff)
+      // Take it off the total AND the breakdown line together
+      await upsertBdrForSource(match.winner_id, -winnerDiff, `UCL S${season}`, season, `ucl_s${season}_player_${match.winner_id}`)
     }
 
     // Award new winner's diff — accumulate into one row per player per UCL tournament
@@ -414,27 +415,6 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
     if (parseInt(remaining.rows[0].count) === 0) {
       await query("UPDATE ucl_knockout_tournaments SET status='completed', completed_at=NOW() WHERE id=$1", [match.tournament_id])
 
-      // Golden Boot BDR — awarded at tournament end since top scorer can
-      // change until the last match. Uses claimAward to fire only once.
-      if (await claimAward("ucl_knockout_gb", match.tournament_id)) {
-        const goldenBootRes = await query(`
-          SELECT p.id,
-            COALESCE(SUM(CASE WHEN mr.player_id=p.id THEN mr.player_score WHEN mr.opponent_id=p.id THEN mr.opponent_score ELSE 0 END),0) AS goals,
-            COALESCE(SUM(CASE WHEN mr.player_id=p.id THEN mr.opponent_score WHEN mr.opponent_id=p.id THEN mr.player_score ELSE 0 END),0) AS conceded
-          FROM players p
-          JOIN match_records mr ON (mr.player_id=p.id OR mr.opponent_id=p.id) AND mr.match_type='ucl'
-          JOIN ucl_knockout_matches km ON km.match_record_id = mr.id
-          WHERE km.tournament_id = $1
-          GROUP BY p.id
-          ORDER BY goals DESC, conceded ASC
-          LIMIT 1
-        `, [match.tournament_id])
-        if (goldenBootRes.rows[0]?.goals > 0) {
-          const gbPlayerId = goldenBootRes.rows[0].id
-          await upsertBdrForSource(gbPlayerId, 15, `UCL S${season} Golden Boot`, season, `ucl_golden_boot_s${season}_player_${gbPlayerId}`)
-        }
-      }
-
       // Trophy awards — runs EVERY time completion is detected (unlike the
       // BDR block above), so correcting an earlier result later on will
       // automatically revert the wrong holder and reassign to whoever is
@@ -451,10 +431,8 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
         seasonNumber: season,
       })
 
-      // UCL Golden Boot trophy uses the SAME combined group-stage +
-      // knockout goal total that the public dashboard actually displays and
-      // celebrates as "UCL Golden Boot" — not the knockout-only figure used
-      // for the internal BDR bonus above, which is a narrower, separate thing.
+      // UCL Golden Boot: the trophy and the +15 BDR both go to the top scorer
+      // of group stage + knockout combined, as shown on the public dashboard.
       const combinedGoldenBootRes = await query(`
         SELECT p.id,
           COALESCE(SUM(CASE WHEN mr.player_id=p.id THEN mr.player_score WHEN mr.opponent_id=p.id THEN mr.opponent_score ELSE 0 END),0) AS goals,
@@ -463,6 +441,7 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
         JOIN match_records mr ON (mr.player_id=p.id OR mr.opponent_id=p.id)
           AND mr.match_type='ucl'
           AND mr.season_number = $1
+        WHERE p.removed_at IS NULL
         GROUP BY p.id
         ORDER BY goals DESC, conceded ASC
         LIMIT 1
@@ -475,9 +454,25 @@ router.patch("/matches/:matchId/result", authenticate, adminOnly, async (req, re
         seasonNumber: season,
       })
 
+      // +15 BDR follows the current holder, so re-saving never doubles it
+      const gbHolder = topScorer?.goals > 0 ? topScorer.id : null
+      const gbPrefix = `ucl_golden_boot_s${season}_player_`
+      const gbRows = await query(
+        "SELECT player_id, amount, source_key FROM player_bdr_breakdown WHERE source_key LIKE $1",
+        [gbPrefix + "%"]
+      )
+      for (const row of gbRows.rows) {
+        if (row.player_id === gbHolder && row.amount > 0) continue
+        if (row.amount > 0) await upsertBdrForSource(row.player_id, -row.amount, `UCL S${season} Golden Boot`, season, row.source_key)
+        await query("DELETE FROM player_bdr_breakdown WHERE source_key = $1", [row.source_key])
+      }
+      if (gbHolder && !gbRows.rows.some(r => r.player_id === gbHolder && r.amount > 0)) {
+        await upsertBdrForSource(gbHolder, 15, `UCL S${season} Golden Boot`, season, gbPrefix + gbHolder)
+      }
+
       // ── Ballon d'Or — player with most BDR points ──────────────────────────
       const ballondorRes = await query(
-        "SELECT id, name FROM players ORDER BY bdr_points DESC LIMIT 1"
+        "SELECT id, name FROM players WHERE removed_at IS NULL ORDER BY bdr_points DESC LIMIT 1"
       )
       const ballondorWinner = ballondorRes.rows[0]
       if (ballondorWinner) {

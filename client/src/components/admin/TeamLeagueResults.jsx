@@ -268,6 +268,7 @@ function FixtureCard({ fixture, allPlayers }) {
         playerId:      Number(entry.myPlayerId),
         opponentId:    Number(entry.oppPlayerId),
         result,
+        fixtureId:     fixture.id,
         matchType:     "league",
         playerScore,
         opponentScore: oppScore,

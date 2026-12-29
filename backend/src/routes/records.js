@@ -16,6 +16,13 @@ async function getCurrentSeason() {
 }
 
 
+;(async () => {
+  try {
+    await query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ`)
+    await query(`ALTER TABLE match_records ADD COLUMN IF NOT EXISTS team_id INT REFERENCES teams(id) ON DELETE SET NULL`)
+  } catch (e) { console.error("[records] removed_at migration:", e.message) }
+})()
+
 // GET /api/records/season/:season — all records for a specific season (public)
 router.get("/season/:season", async (req, res, next) => {
   try {
@@ -31,7 +38,9 @@ router.get("/season/:season", async (req, res, next) => {
         p.id   AS "playerId",   p.name AS "playerName",
         pt.name AS "playerTeam",
         opp.id AS "opponentId", opp.name AS "opponentName",
-        ot.name AS "opponentTeam"
+        ot.name AS "opponentTeam",
+        (p.removed_at IS NOT NULL)   AS "playerRemoved",
+        (opp.removed_at IS NOT NULL) AS "opponentRemoved"
       FROM match_records mr
       JOIN players p   ON mr.player_id   = p.id
       JOIN players opp ON mr.opponent_id = opp.id
@@ -89,21 +98,7 @@ router.get("/fixture/:fixtureId", authenticate, async (req, res, next) => {
       FROM match_records mr
       JOIN players p   ON mr.player_id   = p.id
       JOIN players opp ON mr.opponent_id = opp.id
-      JOIN fixtures f  ON f.id = $1
-      WHERE mr.match_type = 'league'
-        AND (
-          -- New records: reliably linked by fixture_id
-          mr.fixture_id = $1
-          OR (
-            -- Old records from before this link existed: fall back to the
-            -- previous heuristic (team membership + date) so they don't
-            -- disappear from an in-progress fixture during the transition.
-            mr.fixture_id IS NULL
-            AND p.team_id   IN (f.home_team_id, f.away_team_id)
-            AND opp.team_id IN (f.home_team_id, f.away_team_id)
-            AND mr.recorded_at::date >= f.scheduled_date::date
-          )
-        )
+      WHERE mr.match_type = 'league' AND mr.fixture_id = $1
       ORDER BY mr.recorded_at DESC, mr.id DESC
     `, [req.params.fixtureId])
     res.json(result.rows)
@@ -119,6 +114,7 @@ const createSchema = z.object({
   opponentScore: z.number().int().min(0).optional(),
   date:          z.string().optional(),
   isWalkover:    z.boolean().optional().default(false),
+  fixtureId:     z.number().int().positive().optional(),
 })
 
 // POST /api/records/team — team owner logs a Team League result
@@ -319,7 +315,7 @@ router.delete("/team/:id", authenticate, async (req, res, next) => {
 // POST /api/records — admin logs any result
 router.post("/", authenticate, adminOnly, async (req, res, next) => {
   try {
-    const { playerId, opponentId, result, matchType, playerScore, opponentScore, date, isWalkover } =
+    const { playerId, opponentId, result, matchType, playerScore, opponentScore, date, isWalkover, fixtureId } =
       createSchema.parse(req.body)
 
     if (playerId === opponentId) {
@@ -330,17 +326,37 @@ router.post("/", authenticate, adminOnly, async (req, res, next) => {
     if (!oppRes.rows[0]) return res.status(404).json({ error: "Opponent not found" })
     const opponentGrade = oppRes.rows[0].grade
 
+    // A result logged from a fixture must belong to it
+    let teamId = null
+    if (fixtureId) {
+      const check = await query(`
+        SELECT p.team_id AS "teamId",
+          EXISTS (SELECT 1 FROM match_records m WHERE m.fixture_id = f.id
+                  AND (m.player_id IN ($2, $3) OR m.opponent_id IN ($2, $3))) AS "alreadyLogged"
+        FROM fixtures f
+        JOIN players p ON p.id = $2
+        JOIN players o ON o.id = $3
+        WHERE f.id = $1
+          AND p.team_id IN (f.home_team_id, f.away_team_id)
+          AND o.team_id IN (f.home_team_id, f.away_team_id)
+          AND p.team_id <> o.team_id
+      `, [fixtureId, playerId, opponentId])
+      if (!check.rows[0]) return res.status(400).json({ error: "These players are not from this fixture's two teams" })
+      if (check.rows[0].alreadyLogged) return res.status(409).json({ error: "One of these players already has a result in this fixture" })
+      teamId = check.rows[0].teamId
+    }
+
     const seasonNumber = await getCurrentSeason()
     const ins = await query(`
       INSERT INTO match_records
-        (player_id, opponent_id, result, opponent_grade, match_type, player_score, opponent_score, recorded_at, recorded_by, season_number, is_walkover)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        (player_id, opponent_id, result, opponent_grade, match_type, player_score, opponent_score, recorded_at, recorded_by, season_number, is_walkover, fixture_id, team_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
     `, [
       playerId, opponentId, result, opponentGrade, matchType,
       playerScore ?? null, opponentScore ?? null,
       date || new Date().toISOString().slice(0, 10),
-      req.user.id, seasonNumber, isWalkover ?? false,
+      req.user.id, seasonNumber, isWalkover ?? false, fixtureId ?? null, teamId,
     ])
 
     const letter = result === "win" ? "W" : result === "draw" ? "D" : "L"
