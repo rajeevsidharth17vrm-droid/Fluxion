@@ -7,7 +7,7 @@ import api from "../../lib/api"
 
 const MATCH_OPTIONS = [
   { label: "League Playoff — Qualifier 2",   source: "team_league_playoffs",   matchType: "qualifier2" },
-  { label: "League Playoff — Final",         source: "team_league_playoffs",   matchType: "final"      },
+  { label: "League Playoff — Final",         source: "team_league_playoffs",   matchType: "grand_final" },
   { label: "UCL Knockout — Champions Final", source: "team_knockout_matches",  matchType: "champions_final" },
   { label: "UCL Knockout — Europa Final",    source: "team_knockout_matches",  matchType: "europa_final"    },
 ]
